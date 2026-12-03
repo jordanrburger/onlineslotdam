@@ -23,9 +23,12 @@ write-up:
 | Qwen2.5-1.5B-Instruct | **73.5%** | **73.9%** | 98.4% / 97.9% | 0.0000 / 0.0000 |
 | Gemma 3 1B-IT (boundary case) | 69.5% | 57.3% | 98.6% / 99.1% | 0.0003 / 0.0003 |
 
-Read the [limits](#honest-limits) before quoting these: the world is synthetic and small, scoring
-is first-token, the memory behaves like retrieval, and at 1.5B plain BM25 retrieval ties it on
-static recall (an exact-name oracle beats it). Its clear advantage there is corrections.
+Read the [limits](#honest-limits) before quoting these: the world is synthetic and small, writes
+are supervised, scoring is first-token, and the memory behaves like retrieval. The scoring rule
+matters: on free first-token recall the memory beats every prompt-based baseline on Gemma 3 270M
+and ties BM25 at 1.5B, but when each method only has to rank the right answer among the candidates
+(constrained), BM25 beats it by 16–20 points at 1.5B and an exact-name oracle beats it on both
+models. Its consistent advantage is corrections.
 
 ---
 
@@ -100,8 +103,15 @@ These tables are printed from the JSONs in [`results/`](results) by `onlineslotd
 | Ternary-Spike | 94.1 | **82.2** | 2.2 | 81.1 | 70.7 / 16.6 / 80.8 | 74.0 / 71.1 | 93.4 | 99.5 | 0.00021 / 0.00105 |
 | FlyHash-Bin (1-bit keys) | 86.5 | **60.8** | 3.4 | 61.9 | 46.6 / 20.4 / 60.4 | 62.0 / 51.8 | 93.6 | 99.0 | 0.00000 / 0.00000 |
 
-Removing the background filter leaves recall unchanged but raises T4 KL from 0.0011 to 1.41
-(float memory, [`eval_gemma3-270m_float_v2.json`](results/gemma3-270m/eval_gemma3-270m_float_v2.json)).
+Scalar-PESP is the non-spiking control: one leaky integrator over the error vector instead of
+per-coordinate spikes. It resists distractors as well as Spike-PESP, so that robustness comes from
+integration, not spiking.
+
+In an earlier run on the same model and seeds, removing the background filter left recall
+unchanged but raised T4 KL from 0.0011 to 1.41
+([`eval_gemma3-270m_float_v2.json`](results/gemma3-270m/eval_gemma3-270m_float_v2.json)). In the
+packaged pipeline the gate never opens on the T4 prose, which is measured before the T3 stream, so
+the `Ablation-NoBgFilter` rows below match Float-Delta everywhere except T3. See the limits.
 
 ### Qwen2.5-1.5B-Instruct (bfloat16)
 
@@ -112,8 +122,9 @@ Removing the background filter leaves recall unchanged but raises T4 KL from 0.0
 | Ternary-Spike | 87.2 | **73.9** | 4.9 | 71.4 | 62.2 / 8.2 / 73.9 | 75.3 / 68.0 | 92.7 | 97.9 | 0.00000 / 0.00000 |
 | Ablation-NoBgFilter | 85.6 | **73.5** | 4.3 | 66.9 | 68.9 / 11.2 / 71.1 | 68.6 / 5.7 | 0.0 | 98.0 | 0.00000 / 0.00000 |
 
-On Qwen the ternary code *helps*: the float relation keys carry a positive cross-relation bias
-(mean cosine +0.145 between two relations of one person) that top-k ternarisation removes (−0.011).
+On Qwen the ternary code costs nothing: the float relation keys carry a positive cross-relation
+bias (mean cosine +0.145 between two relations of one person) that top-k ternarisation removes
+(−0.011). The 0.4-point edge over float is within seed noise (per-seed −2.6 to +2.4).
 
 ### Gemma 3 1B-IT (bfloat16) — where ternary fails
 
@@ -127,8 +138,8 @@ On Qwen the ternary code *helps*: the float relation keys carry a positive cross
 Here the KeyNet's paraphrase alignment starts lower (subject-key cosine 0.76 vs 0.82 on Qwen) and
 the float relation keys already have no cross-relation bias to remove, so ternarising the keys
 only costs signal: Ternary-Spike drops 12.2 points below the float memory. Continuous keys with
-spiking updates (Spike-PESP) stay within 2.2 points. The spike *update* rule transfers; the
-2-bit *key* code does not always.
+spiking updates (Spike-PESP) trail float by 2.2 points here, 4.0 on Qwen and 4.5 on Gemma 3 270M.
+The 2-bit *key* code's cost depends on the model.
 
 ### Against outside baselines (same worlds, same queries)
 
@@ -137,8 +148,13 @@ retrieval indexes single sentences, and every gated arm is tuned on the seed-200
 the same damage budget on unrelated prose (T4 KL ≤ 0.003). Result files: [`results/f4c2/`](results/f4c2).
 "Added prompt tokens" counts context put in front of the question; the memory adds none.
 
-**Gemma 3 270M** — pre-registered verdict: **memory wins** (+27.7 points over gated BM25 top-3 on
-held-out recall, 5 of 5 seeds, p = 0.0003, at matched damage).
+The pre-registered verdicts use free recall. The "cons." column (rank the right answer among the
+candidates) tells a different story, because the memory adds the answer's output direction exactly
+at the scored position, which free scoring rewards; see the bullets after the tables.
+
+**Gemma 3 270M** — pre-registered verdict: **memory wins** on free recall (+27.7 points over gated
+BM25 top-3, 5 of 5 seeds, p = 0.0003, at matched damage). On constrained recall the lead shrinks to
++7.9 and the exact-name oracle beats it (86.7 vs 85.5).
 
 | Method | T1 held-out (free) [min–max] | T1 held-out (cons.) | T2 new / old | T3 held-out | T4 KL | Added prompt tokens |
 | --- | ---: | ---: | :---: | ---: | ---: | ---: |
@@ -153,9 +169,10 @@ held-out recall, 5 of 5 seeds, p = 0.0003, at matched damage).
 | **OnlineSlotDAM Float-Delta** | **86.7** [83.7–89.0] | 85.5 | 78.6 / 14.7 | 86.5 | 0.0010 | 0 |
 | **OnlineSlotDAM Ternary-Spike** | **82.2** [79.1–84.4] | 81.1 | 70.7 / 16.6 | 81.9 | 0.0002 | 0 |
 
-**Qwen2.5-1.5B-Instruct** — pre-registered verdict: **inconclusive**. On recall, gated BM25 ties the
-memory (74.6 vs 73.5, p = 0.58) and the exact-name oracle beats it; on corrections the memory leads
-every retrieval arm by more than 30 points.
+**Qwen2.5-1.5B-Instruct** — pre-registered verdict: **inconclusive**. On free recall, gated BM25
+ties the memory (74.6 vs 73.5, p = 0.58; per-seed memory minus BM25 −13.0, +1.2, −7.8, +15.7, −1.2)
+and the exact-name oracle beats it. On constrained recall BM25 wins by 16–20 points (87.2 vs 66.9
+float / 71.4 ternary). On corrections the float memory leads BM25 by 31 points and the oracle by 19.
 
 | Method | T1 held-out (free) [min–max] | T1 held-out (cons.) | T2 new / old | T3 held-out | T4 KL | Added prompt tokens |
 | --- | ---: | ---: | :---: | ---: | ---: | ---: |
@@ -172,15 +189,20 @@ every retrieval arm by more than 30 points.
 
 What this says about where the memory is useful:
 
-* **Tiny models (≈ 270M):** the memory beats every prompt-based method, the name oracle included. A
-  270M model cannot use what is in its prompt: all 720 statements in context give 8%, and three
-  perfectly retrieved sentences give 67%.
-* **Small instruct models (≈ 1.5B), static facts:** plain retrieval is enough. BM25 top-3 matches
-  the memory on recall, and exact-name lookup beats it (83.3% free, 97.0% constrained), at about
-  36 extra prompt tokens per question.
+* **Tiny models (≈ 270M):** on free recall the memory beats every prompt-based method, the name
+  oracle included; a 270M model barely uses what is in its prompt (all 720 statements in context
+  give 8%). On constrained recall the gap narrows to +7.9 over BM25 and the oracle edges ahead,
+  so much of the free-recall lead comes from retrieved text that lets the model rank the right
+  answer without putting it first.
+* **Small instruct models (≈ 1.5B), static facts:** plain retrieval is enough, and better on
+  constrained recall. BM25 top-3 ties the memory on free recall and beats it by 16–20 points
+  constrained; exact-name lookup reaches 83.3% free and 97.0% constrained, at about 36 extra prompt
+  tokens per question.
 * **When facts change, at both sizes:** after one correction, retrieval puts the old and the new
-  statement side by side and Qwen still answers the old one 41% of the time. The memory updates the
-  slot: 69% new-answer recall against 38% for BM25, with 8–11% stale.
+  statement side by side and Qwen still answers the old one 41% of the time with BM25. The memory
+  updates the slot: 69% new-answer recall against 38% for BM25 and 50% for the oracle, with 8–11%
+  stale. The retrieval arms have no newest-first or per-name dedupe rule, which would be the
+  fairer comparison and has not been run yet.
 * **Dense retrieval from the frozen model's own hidden states does not work** (25%). A proper
   sentence-encoder retrieval baseline is being run separately and will fill the "in progress" row.
 
@@ -200,15 +222,33 @@ into the package is planned.
 * **It behaves like retrieval, not like learning.** The memory adds a stored answer direction to
   the last residual when a stored subject and relation match. It does not compose facts, reason
   over them, or change what the model knows beyond that lookup.
-* **Plain retrieval ties it on static recall at 1.5B.** On Qwen2.5-1.5B, gated BM25 top-3 reaches
-  74.6% against 73.5% (float) and 73.9% (ternary), and exact-name lookup reaches 83.3% free /
-  97.0% constrained. The memory keeps three advantages there: corrections (68.9% vs 37.6%
+* **Plain retrieval matches or beats it on static recall at 1.5B.** On Qwen2.5-1.5B, gated BM25
+  top-3 reaches 74.6% free / 87.2% constrained against 73.5% / 66.9% (float) and 73.9% / 71.4%
+  (ternary), and exact-name lookup reaches 83.3% / 97.0%. The memory keeps three advantages there: corrections (68.9% vs 37.6%
   new-answer recall for BM25, because retrieval leaves the old and new statement side by side), no
   added prompt tokens instead of ~36, and nothing to index or retrieve at query time. Its writes,
   however, are told where the answer sits in each statement, which the retrieval arms never get.
+* **Free vs constrained scoring.** The free-recall wins depend on the scoring rule; see the
+  baselines section. Both columns are in every table.
+* **Neutrality is only tested where the gate stays shut.** On T4's prose the subject gate opens on
+  0.0% of tokens (under 0.1% on Gemma 3 1B), so the near-zero KL shows the gate stays closed on
+  unrelated text, not that an open gate is harmless. T4 runs before the T3 stream, which still
+  adds 1,500–2,350 prose writes despite the background filter, and nothing measures KL after it.
+  There is no locality test yet for a stored person with an unstored relation, or prose that
+  mentions a stored person.
+* **Writes are supervised.** `remember(prefix, target)` is told the answer token and where it goes.
+  Only prose goes through the unsupervised surprise-gated path. The noise guard is a mode the
+  caller switches on, with its own tuned parameters; true updates repeat three times while a
+  distractor appears once, so the guard may be acting as a repeat count.
+* **Spiking is not isolated.** The non-spiking Scalar-PESP control matches Spike-PESP on Gemma 3
+  270M and was not run on the larger models.
 * **Scale.** Recall falls from 86.7% (270M base) to 73.5% (1.5B instruct) and 69.5% (1B
   instruct) with the same recipe; the ternary key code fails outright on Gemma 3 1B-IT. We have
   not separated model size from instruction tuning.
+* **Not new as a mechanism.** One slot per fact behind a similarity gate is GRACE's codebook; the
+  read is a modern-Hopfield / dense-associative-memory read; output-side injection follows kNN-LM.
+  The [technical report](docs/technical-report.md#5-related-work) lists prior work. We have not
+  compared against GRACE, WISE or Larimar on a standard editing benchmark.
 * **Overwrites leave stale answers.** 8–17% of overwritten facts still return the old answer.
 * **CPU speed.** The sparse codes save memory (16× for ternary keys) and are 93–96% event-sparse,
   but on a laptop CPU dense float32 BLAS is still faster than NumPy sparse ternary scoring.

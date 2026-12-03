@@ -16,10 +16,16 @@ neurons. On a synthetic world of 720 facts per seed, the memory recalls 86.7% of
 held-out paraphrases on Gemma 3 270M (82.2% ternary), 73.5% on Qwen2.5-1.5B-Instruct (73.9%
 ternary) and 69.5% on Gemma 3 1B-IT (57.3% ternary), keeps ≥ 97.9% of that after 16k tokens of
 unrelated stream, and changes next-token predictions on unrelated prose by a mean KL of at most
-0.001. In a pre-registered comparison with outside baselines, the memory beats every prompt-based
-method on Gemma 3 270M, including an exact-name retrieval oracle. On Qwen2.5-1.5B plain BM25
-retrieval ties it on static recall and the oracle beats it, but the memory leads every retrieval
-method by more than 30 points on corrections.
+0.001 (a prose set on which its gate almost never opens; see Limitations). Writes are supervised:
+each statement is written together with its answer token and position. In a pre-registered
+comparison with outside baselines on the same worlds, how recall is scored decides the ranking.
+Scored on the free first token, the memory beats every prompt-based method on Gemma 3 270M,
+including an exact-name retrieval oracle (+27.7 points over gated BM25). Scored among the answer
+candidates (constrained), its lead over gated BM25 shrinks to +7.9 and the oracle beats it. On
+Qwen2.5-1.5B, gated BM25 ties it on free recall and beats it by 16–20 points on constrained
+recall. The memory's consistent advantage is corrections: after one overwrite the float memory
+gives the new answer 19 (Qwen2.5) and 28 (Gemma 3 270M) points more often than the best retrieval
+arm, the exact-name oracle, though against retrieval with no recency rule.
 
 ## 1. Problem
 
@@ -61,7 +67,10 @@ tracks the relations actually present.
 `y = Σ_j w_j V_j`. The output `α y` is added to `h_L` only if the familiarity
 `max_j relu(⟨s0, Ks0_j⟩) ≥ θ_s0`. The gain is `α = b · median‖h_L‖` measured on prose.
 
-**Write.** Given a statement position with answer token `x`, target `v = U_x / ‖U_x‖` (the unit
+**Write.** Writes are supervised: the caller supplies each statement together with its answer
+token and the position it follows (`remember(prefix, target)`). The only unsupervised write path
+is the surprise-gated rule used on the prose stream in T3. Given a statement position with answer
+token `x`, target `v = U_x / ‖U_x‖` (the unit
 unembedding row) and error `e = v − y`. If some slot outside an 8-token refractory window has
 `⟨s, Ks_j⟩ ≥ τ_s` and `⟨r, Kr_j⟩ ≥ τ_r`, the best such slot is updated; otherwise a new slot is
 allocated with value `v`, unless its subject key matches more than 0.2% of a bank of 2,048
@@ -72,7 +81,10 @@ error integrators; `u = β_e R_j + e`, spikes `z = sign(u) · 1[|u| > θ_sp] ∈
 `R_j ← clip(u − θ_sp z, 3)`, `V_j ← clip(V_j + η_sp z, 2)`. In guard mode, statements whose
 relation match is weak but whose subject matches are routed into an existing slot's integrator,
 and a higher `θ_sp` means a single distractor seldom moves enough coordinates to change the
-answer, while three consistent restatements do.
+answer, while three consistent restatements do. Guard mode is switched on by the caller and uses
+its own calibrated parameters, separate from the one-shot settings. *Scalar-PESP* is a
+non-spiking control: the same leaky integrator over the whole error vector, applied in one step
+when its norm crosses a threshold, instead of per-coordinate spikes.
 
 **Ternary codes.** `tern_k(x)` keeps the `k` largest-magnitude coordinates as
 `sign(x_i)/√k` and zeroes the rest. Ternary-Spike applies it to subject keys (`k = 96` of 320),
@@ -104,35 +116,51 @@ Means over seeds 0–4; see the README for the full tables and `results/` for pe
 
 | | Gemma 3 270M | Qwen2.5-1.5B-IT | Gemma 3 1B-IT |
 | --- | ---: | ---: | ---: |
-| Float-Delta held-out recall | 86.7 | 73.5 | 69.5 |
+| Float-Delta held-out recall, free / constrained | 86.7 / 85.5 | 73.5 / 66.9 | 69.5 / 63.6 |
+| Scalar-PESP (non-spiking control) held-out recall | 82.1 | not run | not run |
 | Spike-PESP held-out recall | 82.2 | 69.5 | 67.3 |
-| Ternary-Spike held-out recall | 82.2 | 73.9 | 57.3 |
+| Ternary-Spike held-out recall, free / constrained | 82.2 / 81.1 | 73.9 / 71.4 | 57.3 / 57.2 |
+| Scalar-PESP T2-noise new / keep | 74.3 / 73.2 | not run | not run |
+| Spike-PESP T2-noise new / keep | 73.4 / 73.9 | 65.0 / 57.7 | 58.4 / 52.3 |
 | Ternary-Spike T2-noise new / keep | 74.0 / 71.1 | 75.3 / 68.0 | 54.7 / 43.1 |
-| Float-Delta T2-noise keep | 3.7 | 5.7 | 6.6 |
+| Float-Delta T2-noise keep (no guard) | 3.7 | 5.7 | 6.6 |
 | T3 retention (Float / Ternary) | 99.8 / 99.5 | 98.4 / 97.9 | 98.6 / 99.1 |
 | T4 mean KL (Float / Ternary) | 0.0010 / 0.0002 | 0.0000 / 0.0000 | 0.0003 / 0.0003 |
 | Subject-key paraphrase cosine (float) | 0.88 | 0.82 | 0.76 |
 | Relation cross-cosine, float → ternary | −0.028 → −0.019 | +0.145 → −0.011 | −0.013 → −0.025 |
 
 **What each mechanism buys (Gemma 3 270M).**
-* *Online relation centring:* +4.3 points held-out recall and +4.5 points identity recall over a
-  fixed tuning-world mean (86.1 vs 81.8); the relation cross-cosine moves from +0.095 to −0.028.
-* *Background habituation:* recall unchanged, T4 mean KL 1.41 → 0.0011; on the 16k-token stream
-  it refuses 400–850 prose writes.
-* *LIF error spikes:* with a delta rule a single fake statement overwrites the fact (3.7% kept);
+The first two ablations come from an earlier run on the same model and seeds
+(`results/gemma3-270m/eval_gemma3-270m_float_v2.json`), not the packaged pipeline.
+* *Online relation centring:* +4.3 points held-out recall and +4.6 points identity recall over a
+  fixed tuning-world mean (86.5 vs 82.2 held-out); the relation cross-cosine moves from +0.095 to
+  −0.028.
+* *Background habituation:* in the earlier run, recall unchanged and T4 mean KL 1.41 → 0.0011
+  (without the filter the gate opened on 9.2% of prose tokens). In the packaged pipeline T4 is
+  measured before the T3 prose stream, the gate opens on none of the T4 prose tokens with or
+  without the filter, and the ablation shows no difference (Qwen2.5 and Gemma 3 1B tables). On the
+  16k-token stream the filter refuses about 470–720 prose writes per seed, but about 1,500–2,350
+  prose writes are still accepted, and we do not measure T4 after them.
+* *Guarded updates:* with a delta rule a single fake statement overwrites the fact (3.7% kept);
   with per-coordinate spikes in guard mode 73.9% are kept while 73.4% of true three-shot
-  updates still land, at 96.2% coordinate silence.
+  updates still land, at 96.2% coordinate silence. The non-spiking Scalar-PESP control does as
+  well (73.2% kept, 74.3% of updates land), so the robustness comes from leaky integration of
+  the error, not from spiking. The comparison is also partly guard vs no guard: the delta rule has
+  no guarded path, true updates repeat the identical statement three times while a distractor
+  appears once (so the guard can act as a repeat count), and the distractor is written in a
+  held-out query template rather than a statement template.
 * *Key codes:* ternary keys (16× smaller) cost 4.5 points on Gemma 3 270M; strictly binary
   FlyHash winner-take-all codes (64 of 1,024 active) cost 25.9 points.
 
 **Across backbones.** The float memory transfers with no change to the recipe, losing recall as
 the subject keys get worse at aligning paraphrases. The ternary code behaves differently per
 model. On Qwen2.5 the float relation keys share a strong positive component across a person's
-relations; keeping only the largest coordinates removes it, and Ternary-Spike edges past the
-float memory. On Gemma 3 1B-IT that component is already absent and the subject keys align
-paraphrases less well, so ternarisation only removes signal (−12.2 points). Continuous keys with
-spike updates track the float memory within 2.2 points on every backbone; we read this as the
-update rule being robust and the 2-bit key code being model-dependent.
+relations; keeping only the largest coordinates removes it, and Ternary-Spike matches the float
+memory (73.9 vs 73.5; per-seed differences −2.6 to +2.4, so not a real gain). On Gemma 3 1B-IT
+that component is already absent and the subject keys align paraphrases less well, so
+ternarisation only removes signal (−12.2 points). Continuous keys with spike updates trail the
+float memory by 4.5 points on Gemma 3 270M, 4.0 on Qwen2.5 and 2.2 on Gemma 3 1B; the ternary key
+code's cost is model-dependent.
 
 **Outside baselines.** A pre-registered comparison on identical worlds and queries, with one
 scorer for every arm, sentence-level retrieval, and gates tuned on seed 200 to the same damage
@@ -140,35 +168,99 @@ budget (`results/f4c2/`). The base model alone recalls 0.1%. Putting all 720 sta
 prompt (~18k tokens) gives 7.9% on Gemma 3 270M, whose local attention cannot reach most of the
 prompt, and 21.7% on Qwen2.5-1.5B. Gated BM25 top-3 gives 58.9% and 74.6%. An oracle that
 retrieves every sentence containing the queried person's exact name gives 66.6% and 83.3% (97.0%
-constrained). Pre-registered verdicts: on Gemma 3 270M the memory wins (+27.7 points over gated
-BM25, 5/5 seeds, p = 0.0003); on Qwen2.5-1.5B the result is inconclusive, because BM25 ties the
-memory on recall (74.6 vs 73.5) while the memory leads every retrieval arm by more than 30 points
-on corrections: after one correction, retrieval shows the old and new statement together and the
-model gives the new answer 37.6% of the time (BM25) against 68.9% for the float memory. Dense
-retrieval from the frozen model's own hidden states fails (25%); a sentence-encoder retrieval
-baseline is being run separately. One caveat favours the memory: its writes are told where the
-answer sits in each statement, which the retrieval arms never are.
+constrained). Pre-registered verdicts, on free first-token recall: on Gemma 3 270M the memory wins
+(+27.7 points over gated BM25, 5/5 seeds, p = 0.0003); on Qwen2.5-1.5B the result is
+inconclusive, because BM25 ties the memory (74.6 vs 73.5; per-seed memory minus BM25 −13.0,
++1.2, −7.8, +15.7, −1.2).
+
+**Free vs constrained scoring.** Free scoring asks for the right answer's first token on top of
+the whole vocabulary; constrained scoring asks only that it outrank the other candidates. The
+memory adds the answer's unembedding row to the last residual at exactly the scored position,
+which free scoring rewards; retrieved text has to be read and acted on by the model, which
+constrained scoring isolates better. Under constrained scoring the ranking changes:
+
+| Constrained held-out recall | Gemma 3 270M | Qwen2.5-1.5B |
+| --- | ---: | ---: |
+| Memory, float / ternary | 85.5 / 81.1 | 66.9 / 71.4 |
+| BM25 top-3, gated | 77.6 | 87.2 |
+| BM25 top-3 | 79.3 | 90.0 |
+| Exact-name oracle | 86.7 | 97.0 |
+
+On Gemma 3 270M the memory's lead over gated BM25 drops to +7.9 and the oracle beats it; on
+Qwen2.5-1.5B retrieval wins by 16–20 points. Both metrics are reported for every arm in the README.
+
+**Corrections.** After one correction, retrieval shows the old and new statements together. New
+answer recall: float memory 78.6 vs gated BM25 41.3 and exact-name oracle 50.4 on Gemma 3 270M
+(+37.3, +28.2); 68.9 vs 37.6 and 49.9 on Qwen2.5-1.5B (+31.3, +19.0; Ternary-Spike 62.2, +12.3
+over the oracle). This is the memory's consistent advantage, but the retrieval arms keep every
+version of a fact with no newest-first or per-name dedupe rule, which is the fairer comparison
+and is not yet run. Dense retrieval from the frozen model's own hidden states fails (25%); a
+sentence-encoder retrieval baseline is being run separately. One caveat favours the memory: its
+writes are told where the answer sits in each statement, which the retrieval arms never are.
 
 **Cost.** A query costs one forward pass over the question plus one read over 720 slots (about
 0.2 ms), with no added prompt tokens; retrieval adds about 36 tokens per question for top-3. At
 batch size 1 on an M-series GPU, Qwen2.5-1.5B answered in a median 43–44 ms with the memory
-against 64–68 ms with BM25 or exact-name retrieval (other jobs shared the machine, so these vary
-about 3× between seeds). The sparse codes shrink key
+against 64–68 ms with BM25 or exact-name retrieval, and 43 ms for the base model alone. On Gemma
+3 270M gated BM25 was faster (49 ms vs 55 ms for the memory and the base model). Other jobs
+shared the machine, so these vary about 3× between seeds. The sparse codes shrink key
 storage 10–16×, but NumPy sparse scoring on a laptop CPU is far slower than dense float32 BLAS
 (66–225 ms vs 0.4 ms for 1,000 queries × 1,200 slots), so their benefit today is memory, not
 speed.
 
-## 5. Limitations
+## 5. Related work
 
-The world is synthetic: 720 templated facts per seed, mostly closed answer sets, one sentence per
-fact. Scoring is first-token. The memory is a learned lookup keyed on the model's own states; it
-does not compose or reason over stored facts. At 1.5B, plain BM25 retrieval ties it on static recall
-and an exact-name oracle outperforms it; its advantage there is corrections. Recall drops with scale and instruction tuning in our three backbones, and we
-cannot separate the two. 8–17% of overwritten facts still return the stale answer. We have not
-tested multi-token answers beyond first-token scoring, natural-language streams, or more than
-~1,200 slots.
+Each part of the mechanism has a clear ancestor. GRACE (Hartvigsen et al., 2022, arXiv
+2211.11031) keeps a codebook of keys at one layer with a deferral radius and adds or updates one
+entry per edit, which is the closest prior design. SERAC (Mitchell et al., 2022, arXiv 2206.06520)
+pairs an edit memory with a scope classifier, the role our familiarity gate plays. Larimar (Das
+et al., 2024, arXiv 2403.11901) adds an external episodic memory for one-shot editing and
+forgetting; T-Patcher (Huang et al., 2023, arXiv 2301.09785) and WISE (Wang et al., 2024, arXiv
+2405.14768) add neurons or side memories with routing for continual edits. Weight-editing methods
+such as ROME (Meng et al., 2022, arXiv 2202.05262) and MEMIT (arXiv 2210.07229) instead change
+model weights. Injecting a retrieved answer at the output follows kNN-LM (Khandelwal et al.,
+2020, arXiv 1911.00172). The read, a sharpened similarity followed by a high-temperature softmax
+over stored patterns, is a dense associative memory / modern Hopfield read (Krotov & Hopfield,
+2016, arXiv 1606.01164; Ramsauer et al., 2020, arXiv 2008.02217). The per-coordinate spike
+updates are Sigma-Delta error coding (O'Connor & Welling, 2016, arXiv 1611.02024), and the binary
+baseline is FlyHash (Dasgupta, Stevens & Navlakha, Science 2017). The prompt-based baselines
+belong to the in-context and retrieval editing family of IKE (Zheng et al., 2023, arXiv
+2305.12740) and MeLLo / MQuAKE (Zhong et al., 2023, arXiv 2305.14795).
 
-## 6. Reproducibility
+What this report adds is the specific combination (a trained subject key from a mid-depth
+attention pool, a separately centred untrained relation key, a background-habituation filter on
+new slots) and a matched comparison against in-context and retrieval baselines on the same world.
+We have not compared against GRACE, WISE or Larimar on a standard editing benchmark.
+
+## 6. Limitations
+
+* **Synthetic world.** 240 people and three relations per seed, 720 templated facts, mostly closed
+  answer sets (eight single-token choices for city and job), one sentence per fact. The memory is
+  a learned lookup keyed on the model's own states; it does not compose or reason over stored
+  facts.
+* **Scoring decides the comparison.** First-token free scoring favours the memory; under
+  constrained scoring, retrieval wins at 1.5B and the oracle wins at 270M (Section 4).
+* **Neutrality is tested where the gate stays shut.** T4's prose opens the gate on 0.0% of tokens
+  (0.04–0.08% on Gemma 3 1B), so the low KL shows the gate stays closed on unrelated text, not
+  that an open gate is harmless. T4 is measured before the T3 stream adds its prose writes, and
+  there is no locality test with a stored subject and an unstored relation, or prose that
+  mentions a stored person. Because the read renormalises over every matching slot, an open gate
+  injects a full-strength value whenever any slot matches. The 270M evaluation lands at KL 0.0010,
+  above the 0.0005 calibration bar.
+* **Writes are supervised.** Each fact is written with its answer token and position; only prose
+  goes through the unsupervised surprise-gated path, and the noise guard is a caller-enabled mode
+  with its own parameters.
+* **Spiking adds little on its own.** Scalar-PESP matches Spike-PESP on Gemma 3 270M (and was not
+  run on the larger models); ternary codes cost 4.5 points on Gemma 3 270M and 12.2 on Gemma 3 1B.
+* **Scale and KeyNet.** Recall drops with scale and instruction tuning in our three backbones, and
+  we cannot separate the two. The Gemma 3 270M numbers use an earlier KeyNet recipe; the packaged
+  recipe gives 4–5 points less on that model.
+* **Overwrites leave stale answers** for 8–17% of facts.
+* **Capacity.** We have not tested more than ~1,200 slots; the implementation is capped at 8,192
+  slots and raises an error beyond that. Multi-token answers beyond first-token scoring and
+  natural-language streams are untested.
+
+## 7. Reproducibility
 
 Every number above is in a JSON file under `results/`, produced by the commands in the README.
 World generation is deterministic in the seed and tokenizer; calibration never reads an

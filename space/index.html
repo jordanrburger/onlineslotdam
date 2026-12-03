@@ -93,9 +93,9 @@ footer { margin-top: 56px; font-size: 13px; color: var(--text-3); }
 <div class="theme"><button id="themeBtn" type="button" aria-label="Toggle colour theme">Theme</button></div>
 <main>
   <h1>OnlineSlotDAM</h1>
-  <p class="lede">A frozen language model writes a fact in one forward pass, recalls it from a paraphrase it never saw,
-  accepts corrections, and stays unchanged on everything else. One memory slot per fact; an optional spiking
-  variant stores 70%-silent ternary keys and learns through per-coordinate integrate-and-fire error spikes.</p>
+  <p class="lede">A frozen language model is handed a fact and its answer, writes it in one forward pass, recalls it
+  from a paraphrase it never saw, and accepts corrections. One memory slot per fact; an optional spiking variant
+  stores 70%-silent ternary keys and updates through per-coordinate integrate-and-fire error spikes.</p>
   <div class="links">
     <a href="https://github.com/jordanrburger/onlineslotdam">Code &amp; write-up on GitHub</a>
     <a href="https://huggingface.co/jordanrburger/gemma3-270m-continual-memory">Gemma 3 270M checkpoint</a>
@@ -113,11 +113,11 @@ footer { margin-top: 56px; font-size: 13px; color: var(--text-3); }
     <div id="chartRecall"></div>
     <details><summary>Table view</summary><div class="tablewrap" id="tblRecall"></div></details>
   </div>
-  <p>On <strong>Qwen2.5-1.5B</strong> the ternary code slightly <em>beats</em> float keys: its float relation keys share a
-  positive direction across one person's relations (cross cosine +0.145) that keeping only the top coordinates removes
-  (−0.011). On <strong>Gemma 3 1B-IT</strong> there is no such bias to remove and the subject keys align paraphrases less well,
-  so ternarising costs 12 points — the boundary case. Spiking <em>updates</em> on continuous keys stay within 2.2 points of
-  the float memory everywhere.</p>
+  <p>On <strong>Qwen2.5-1.5B</strong> the ternary code costs nothing (the 0.4-point edge over float is seed noise): its
+  float relation keys share a positive direction across one person's relations (cross cosine +0.145) that keeping only
+  the top coordinates removes (−0.011). On <strong>Gemma 3 1B-IT</strong> there is no such bias to remove and the subject keys
+  align paraphrases less well, so ternarising costs 12 points — the boundary case. Spiking <em>updates</em> on continuous
+  keys trail the float memory by 2.2 to 4.5 points.</p>
 
   <h2>Against outside baselines</h2>
   <p>A pre-registered comparison on the same worlds and queries, with one scorer for every method. In-context prompting puts
@@ -134,17 +134,23 @@ footer { margin-top: 56px; font-size: 13px; color: var(--text-3); }
     <div id="chartBase"></div>
     <details><summary>Table view</summary><div class="tablewrap" id="tblBase"></div></details>
   </div>
-  <p>The honest reading. On <strong>Gemma 3 270M</strong> the memory wins outright: +27.7 points over gated BM25, 5 of 5
-  seeds, and it beats the name oracle too; a 270M model cannot use what is in its prompt. On <strong>Qwen2.5-1.5B</strong>
-  the pre-registered result is inconclusive: for static facts plain BM25 ties the memory (74.6% vs 73.5%) and the exact-name
-  oracle beats it (83.3%). Its clear advantage at 1.5B is <strong>corrections</strong>: retrieval shows the old and the new
-  statement together, so the model gives the new answer 38% of the time and the stale one 41%; the memory gives the new
-  answer 69% of the time and the stale one 8–11%, with no added prompt tokens. Switch the metric above to see it.</p>
+  <p>The honest reading: <strong>the scoring rule decides the ranking</strong>. Free recall asks for the right answer's first
+  token on top of the whole vocabulary, which favours the memory because it adds the answer's output direction exactly
+  there. Constrained recall asks only that it outrank the other candidates. On <strong>Gemma 3 270M</strong> the memory wins
+  the pre-registered free-recall test (+27.7 points over gated BM25, 5 of 5 seeds, and above the name oracle); constrained,
+  the lead shrinks to +7.9 and the oracle edges ahead (86.7% vs 85.5%). On <strong>Qwen2.5-1.5B</strong> plain BM25 ties the
+  memory on free recall (74.6% vs 73.5%) and beats it constrained (87.2% vs 66.9% float, 71.4% ternary).</p>
+  <p>The memory's consistent advantage is <strong>corrections</strong>: retrieval shows the old and the new statement
+  together, so Qwen gives the new answer 38% of the time with BM25 and 50% with the oracle; the memory gives it 69% of the
+  time, stale 8–11%, with no added prompt tokens. The retrieval arms have no newest-first rule yet, which would be the
+  fairer comparison. Switch the metric above to see each view.</p>
 
   <h2>Corrections without gullibility</h2>
   <p>Half of 120 facts get a true correction three times; the other half get one fake statement. A delta rule takes the fake
-  statement too. Per-coordinate leaky integrate-and-fire error neurons let three consistent corrections through and let a
-  single distractor decay.</p>
+  statement too. In a caller-enabled guard mode, leaky error integrators let three consistent corrections through and let a
+  single distractor decay. The non-spiking Scalar control (Gemma 3 270M) does as well as the spiking version, so the
+  robustness comes from integration, not spikes; and since true corrections repeat while the fake appears once, the guard
+  may partly be counting repeats.</p>
   <div class="card">
     <div class="controls"><div class="seg" role="group" aria-label="Backbone" id="segNoise"></div></div>
     <div class="legend"><span><i style="background:var(--s1)"></i>True correction recalled</span>
@@ -152,12 +158,15 @@ footer { margin-top: 56px; font-size: 13px; color: var(--text-3); }
     <div id="chartNoise"></div>
   </div>
 
-  <h2>Neutral on everything else</h2>
+  <h2>Unrelated prose</h2>
   <p>With the full memory attached, the model reads 20k tokens of unrelated prose; we measure KL to the unedited model.
   Then it streams 16k more unrelated tokens with a surprise-gated write rule and is re-tested on every fact.</p>
   <div class="card"><div class="tablewrap" id="tblNeutral"></div></div>
-  <p>The background-habituation filter is what makes this work: a new slot is refused when its subject key looks like
-  generic prose. Without it, recall is unchanged but KL on prose on Gemma 3 270M rises from 0.0011 to 1.41.</p>
+  <p>Read the KL with care: the familiarity gate opens on essentially none of these prose tokens, so it shows the gate stays
+  shut on unrelated text, not that an open gate is harmless. The KL is measured before the 16k-token stream, which still
+  adds 1,500–2,350 prose writes, and there is no test yet of prose that mentions a stored person. In an earlier run on
+  Gemma 3 270M, removing the background-habituation filter (which refuses slots whose subject key looks like generic prose)
+  raised KL from 0.0011 to 1.41.</p>
 
   <h2>How it works</h2>
   <pre><code>prompt → frozen LM ─ residual at ~65% depth → KeyNet (3 small matrices) → subject key s
@@ -181,7 +190,9 @@ write:  update the best slot with s·Ks_j ≥ τ_s and r·Kr_j ≥ τ_r, else al
     <li><strong>Synthetic and small.</strong> 720 templated facts per seed, mostly closed answer sets. Nothing here shows it works on natural text.</li>
     <li><strong>First-token scoring.</strong> Multi-token answers are only checked in the constrained metric.</li>
     <li><strong>Retrieval, not learning.</strong> The memory adds a stored answer direction when a stored subject and relation match. It does not compose or reason.</li>
-    <li><strong>At 1.5B, plain retrieval ties it on static recall.</strong> BM25 matches it and an exact-name oracle beats it; the memory's edge there is corrections and prompt length. Its writes are also told where the answer sits, which retrieval never is.</li>
+    <li><strong>Scoring matters.</strong> Its wins over retrieval are on free first-token recall. On constrained recall BM25 beats it at 1.5B and an exact-name oracle beats it on both models. Its edge is corrections and prompt length.</li>
+    <li><strong>Supervised writes.</strong> Each fact is written with its answer token and position, which retrieval never gets.</li>
+    <li><strong>Not new as a mechanism.</strong> One slot per fact behind a gate follows GRACE; the read is a modern-Hopfield read; output injection follows kNN-LM. See the related-work section of the write-up.</li>
     <li><strong>Scale.</strong> Recall falls from 86.7% (270M base) to 73.5% (1.5B instruct) and 69.5% (1B instruct); we cannot separate size from instruction tuning.</li>
     <li><strong>Stale answers.</strong> 8–17% of overwritten facts still return the old answer.</li>
   </ul>
@@ -223,7 +234,7 @@ onlineslotdam demo --release qwen25-1.5b --profile ternary_spike</code></pre>
   const t = document.getElementById("tiles");
   [["Gemma 3 270M", "gemma3-270m"], ["Qwen2.5-1.5B-IT", "qwen25-1.5b"], ["Gemma 3 1B-IT", "gemma3-1b"]].forEach(([name, m]) => {
     const f = arm(m, "Float-Delta"), te = arm(m, "Ternary-Spike");
-    t.insertAdjacentHTML("beforeend", `<div class="tile"><div class="k">${name} · held-out recall</div>
+    t.insertAdjacentHTML("beforeend", `<div class="tile"><div class="k">${name} · held-out recall (free)</div>
       <div class="v">${pct(f.held_free)}%</div><div class="s">float memory · ternary spike ${pct(te.held_free)}%</div></div>`);
   });
   t.insertAdjacentHTML("beforeend", `<div class="tile"><div class="k">KL on unrelated prose</div><div class="v">≤ 0.001</div>
@@ -270,7 +281,7 @@ onlineslotdam demo --release qwen25-1.5b --profile ternary_spike</code></pre>
 
   // ---------- baselines chart
   const BASE_MODELS = [["gemma3-270m", "Gemma 3 270M"], ["qwen25-1.5b", "Qwen2.5-1.5B-IT"]];
-  const METRICS = [["held_free", "Held-out recall"], ["held_cons", "Constrained"], ["t2_new", "New answer after correction"], ["t2_old", "Stale answer (lower is better)"]];
+  const METRICS = [["held_free", "Free recall"], ["held_cons", "Constrained recall"], ["t2_new", "New answer after correction"], ["t2_old", "Stale answer (lower is better)"]];
   const LABEL = {base: "Base model, no context", incontext: "In-context, all 720 statements", bm25_k1: "BM25 RAG, k=1",
     bm25_k3_gated: "BM25 RAG, k=3 (gated)", dense_k3: "Dense RAG, model's own states", exact_name: "Exact-name RAG (oracle)",
     slot_float: "OnlineSlotDAM, float", slot_ternary: "OnlineSlotDAM, ternary spike"};
