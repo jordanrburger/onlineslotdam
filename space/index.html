@@ -120,8 +120,10 @@ footer { margin-top: 56px; font-size: 13px; color: var(--text-3); }
   the float memory everywhere.</p>
 
   <h2>Against outside baselines</h2>
-  <p>Same worlds, same queries, same scoring. In-context prompting puts all 720 facts in the prompt; BM25 retrieves the top
-  statements with no name parser; the exact-name oracle retrieves every statement that contains the queried person's name.</p>
+  <p>A pre-registered comparison on the same worlds and queries, with one scorer for every method. In-context prompting puts
+  all 720 statements in the prompt; BM25 retrieves the top sentences with no name parser; the exact-name oracle retrieves every
+  sentence that contains the queried person's name. Gated arms are tuned on a separate world to the same damage budget on
+  unrelated prose as the memory.</p>
   <div class="card">
     <div class="controls">
       <div class="seg" role="group" aria-label="Backbone" id="segBase"></div>
@@ -132,10 +134,12 @@ footer { margin-top: 56px; font-size: 13px; color: var(--text-3); }
     <div id="chartBase"></div>
     <details><summary>Table view</summary><div class="tablewrap" id="tblBase"></div></details>
   </div>
-  <p>The honest reading: on Gemma 3 270M the memory beats everything, including the oracle. On Qwen2.5-1.5B the exact-name
-  oracle wins static recall (77.4% vs 73.9%, and 95.9% vs 71.4% when scored among the candidates), but after a correction
-  its prompt holds the old and new statement side by side and new-answer recall drops to 41.8%, against 68.9% for the
-  memory, which also needs ~10 prompt tokens instead of ~84 and no name parser at all.</p>
+  <p>The honest reading. On <strong>Gemma 3 270M</strong> the memory wins outright: +27.7 points over gated BM25, 5 of 5
+  seeds, and it beats the name oracle too; a 270M model cannot use what is in its prompt. On <strong>Qwen2.5-1.5B</strong>
+  the pre-registered result is inconclusive: for static facts plain BM25 ties the memory (74.6% vs 73.5%) and the exact-name
+  oracle beats it (83.3%). Its clear advantage at 1.5B is <strong>corrections</strong>: retrieval shows the old and the new
+  statement together, so the model gives the new answer 38% of the time and the stale one 41%; the memory gives the new
+  answer 69% of the time and the stale one 8–11%, with no added prompt tokens. Switch the metric above to see it.</p>
 
   <h2>Corrections without gullibility</h2>
   <p>Half of 120 facts get a true correction three times; the other half get one fake statement. A delta rule takes the fake
@@ -177,7 +181,7 @@ write:  update the best slot with s·Ks_j ≥ τ_s and r·Kr_j ≥ τ_r, else al
     <li><strong>Synthetic and small.</strong> 720 templated facts per seed, mostly closed answer sets. Nothing here shows it works on natural text.</li>
     <li><strong>First-token scoring.</strong> Multi-token answers are only checked in the constrained metric.</li>
     <li><strong>Retrieval, not learning.</strong> The memory adds a stored answer direction when a stored subject and relation match. It does not compose or reason.</li>
-    <li><strong>Exact-name RAG beats it on static recall at 1.5B.</strong> The memory wins on corrections, prompt length and needing no parser.</li>
+    <li><strong>At 1.5B, plain retrieval ties it on static recall.</strong> BM25 matches it and an exact-name oracle beats it; the memory's edge there is corrections and prompt length. Its writes are also told where the answer sits, which retrieval never is.</li>
     <li><strong>Scale.</strong> Recall falls from 86.7% (270M base) to 73.5% (1.5B instruct) and 69.5% (1B instruct); we cannot separate size from instruction tuning.</li>
     <li><strong>Stale answers.</strong> 8–17% of overwritten facts still return the old answer.</li>
   </ul>
@@ -266,21 +270,20 @@ onlineslotdam demo --release qwen25-1.5b --profile ternary_spike</code></pre>
 
   // ---------- baselines chart
   const BASE_MODELS = [["gemma3-270m", "Gemma 3 270M"], ["qwen25-1.5b", "Qwen2.5-1.5B-IT"]];
-  const METRICS = [["held_free", "Held-out recall"], ["held_cons", "Constrained"], ["t2_new", "After correction"]];
-  const LABEL = {"Base-ZeroShot": "Base model, no context", "In-Context (Clean Facts)": "In-context, 720 clean facts",
-    "In-Context (Full Stream)": "In-context, full stream", "RAG-BM25 (k=1)": "BM25 RAG, k=1", "RAG-BM25 (k=3)": "BM25 RAG, k=3",
-    "RAG-ExactName": "Exact-name RAG (oracle)"};
+  const METRICS = [["held_free", "Held-out recall"], ["held_cons", "Constrained"], ["t2_new", "New answer after correction"], ["t2_old", "Stale answer (lower is better)"]];
+  const LABEL = {base: "Base model, no context", incontext: "In-context, all 720 statements", bm25_k1: "BM25 RAG, k=1",
+    bm25_k3_gated: "BM25 RAG, k=3 (gated)", dense_k3: "Dense RAG, model's own states", exact_name: "Exact-name RAG (oracle)",
+    slot_float: "OnlineSlotDAM, float", slot_ternary: "OnlineSlotDAM, ternary spike"};
+  const MEMCOL = {slot_float: "--s1", slot_ternary: "--s3"};
   let bm = "gemma3-270m", met = "held_free";
   function seg(id, opts, get, set) { const box = document.getElementById(id); box.innerHTML = "";
     opts.forEach(([k, lab]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = lab;
       b.setAttribute("aria-pressed", String(get() === k)); b.onclick = () => { set(k); [...box.children].forEach(c => c.setAttribute("aria-pressed", String(c === b))); }; box.appendChild(b); }); }
   function baseRows(m) {
-    const rows = D[m].baselines.filter(r => r.arm !== "RAG-BM25-Gated (k=3)").map(r => ({label: LABEL[r.arm] || r.arm, kind: "base", r,
-      held_free: r.held_free, held_cons: r.held_cons, t2_new: r.t2_new, tokens: r.prompt_tokens, kl: r.t4_kl}));
-    rows.push({label: "Embedding RAG", kind: "pending"});
-    [["Float-Delta", "OnlineSlotDAM, float", "--s1"], ["Ternary-Spike", "OnlineSlotDAM, ternary spike", "--s3"]].forEach(([a, lab, c]) => {
-      const r = arm(m, a); rows.push({label: lab, kind: "mem", color: c, held_free: r.held_free, held_cons: r.held_cons, t2_new: r.t2_new, tokens: 10, kl: r.t4_kl_mean}); });
-    return rows;
+    return D[m].baselines.filter(r => r.pending || LABEL[r.key]).map(r => r.pending
+      ? {label: "Embedding RAG (sentence encoder)", kind: "pending"}
+      : {label: LABEL[r.key], kind: r.memory ? "mem" : "base", color: MEMCOL[r.key], held_free: r.held_free, held_cons: r.held_cons,
+         t2_new: r.t2_new, t2_old: r.t2_old, tokens: r.prompt_tokens, kl: r.t4_kl});
   }
   function drawBase() {
     const rows = baseRows(bm), W = cw("chartBase"), rowH = 30, L = narrow(W) ? 128 : 220, R = 60, T = 6, H = T + rows.length * rowH + 26, iw = W - L - R;
@@ -291,20 +294,20 @@ onlineslotdam demo --release qwen25-1.5b --profile ternary_spike</code></pre>
     rows.forEach((r, i) => {
       const yy = T + i * rowH, g = el("g", {}, svg);
       el("text", {x: L - 10, y: yy + rowH / 2 + 4, "text-anchor": "end", class: r.kind === "mem" ? "val" : (r.kind === "pending" ? "muted" : "")}, g, narrow(W) ? r.label.replace("OnlineSlotDAM, ", "Memory, ").replace("In-context, ", "In-ctx, ").replace(" (oracle)", "") : r.label);
-      if (r.kind === "pending") { el("text", {x: L + 6, y: yy + rowH / 2 + 4, class: "muted"}, g, narrow(W) ? "in progress" : "replication in progress");
-        bindTip(g, "<b>Embedding RAG</b><div class='row'>A dense-retrieval baseline is being replicated on the same worlds; it will be added here.</div>"); return; }
+      if (r.kind === "pending") { el("text", {x: L + 6, y: yy + rowH / 2 + 4, class: "muted"}, g, narrow(W) ? "in progress" : "being run separately");
+        bindTip(g, "<b>Embedding RAG</b><div class='row'>A sentence-encoder retrieval baseline is being run on the same worlds; it will be added here.</div>"); return; }
       const v = r[met];
       if (v == null) { el("text", {x: L + 6, y: yy + rowH / 2 + 4, class: "muted"}, g, "not measured"); return; }
       hbar(g, L, yy + 6, Math.max(1, iw * v), rowH - 12, r.kind === "mem" ? css(r.color) : css("--base"));
       el("text", {x: x(v) + 6, y: yy + rowH / 2 + 4, class: "val"}, g, pct(v));
       el("rect", {x: 0, y: yy, width: W, height: rowH, fill: "transparent"}, g);
       bindTip(g, `<b>${r.label}</b><div class="row">held-out ${pct(r.held_free)}% · constrained ${pct(r.held_cons)}%</div>
-        <div class="row">after correction ${pct(r.t2_new)}%</div><div class="row">prompt tokens ${r.tokens == null ? "—" : Math.round(r.tokens).toLocaleString()} · prose KL ${r.kl == null ? "—" : r.kl.toFixed(5)}</div>`);
+        <div class="row">after a correction: new ${pct(r.t2_new)}% · stale ${pct(r.t2_old)}%</div><div class="row">added prompt tokens ${r.tokens == null ? "—" : Math.round(r.tokens).toLocaleString()} · prose KL ${r.kl == null ? "—" : r.kl.toFixed(5)}</div>`);
     });
     const box = document.getElementById("chartBase"); box.innerHTML = ""; box.appendChild(svg);
-    let h = "<table><tr><th>Method</th><th>Held-out (free)</th><th>Constrained</th><th>After correction</th><th>Prose KL</th><th>Prompt tokens</th></tr>";
-    rows.forEach(r => { h += r.kind === "pending" ? `<tr class="pending"><td>${r.label}</td><td colspan="5" style="text-align:left">replication in progress</td></tr>`
-      : `<tr class="${r.kind === "mem" ? "memory" : ""}"><td>${r.label}</td><td>${pct(r.held_free)}</td><td>${pct(r.held_cons)}</td><td>${pct(r.t2_new)}</td><td>${r.kl == null ? "—" : r.kl.toFixed(5)}</td><td>${r.tokens == null ? "—" : Math.round(r.tokens).toLocaleString()}</td></tr>`; });
+    let h = "<table><tr><th>Method</th><th>Held-out (free)</th><th>Constrained</th><th>New after correction</th><th>Stale</th><th>Prose KL</th><th>Added prompt tokens</th></tr>";
+    rows.forEach(r => { h += r.kind === "pending" ? `<tr class="pending"><td>${r.label}</td><td colspan="6" style="text-align:left">being run separately</td></tr>`
+      : `<tr class="${r.kind === "mem" ? "memory" : ""}"><td>${r.label}</td><td>${pct(r.held_free)}</td><td>${pct(r.held_cons)}</td><td>${pct(r.t2_new)}</td><td>${pct(r.t2_old)}</td><td>${r.kl == null ? "—" : r.kl.toFixed(4)}</td><td>${r.tokens == null ? "—" : Math.round(r.tokens).toLocaleString()}</td></tr>`; });
     document.getElementById("tblBase").innerHTML = h + "</table>";
   }
   seg("segBase", BASE_MODELS, () => bm, k => { bm = k; drawBase(); });

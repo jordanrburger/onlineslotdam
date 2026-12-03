@@ -62,6 +62,40 @@ def baseline_rows(bl: dict) -> list[dict]:
     return rows
 
 
+# Pre-registered outside-baselines study (F4c2): one scorer for every arm, sentence-chunked BM25,
+# gates set on seed 200 at matched damage. Result files: results/f4c2/.
+F4C2_ARMS = (
+    ("base", "Base model, no context"),
+    ("incontext", "In-context, all 720 statements"),
+    ("bm25_k1", "BM25 RAG (k=1)"),
+    ("bm25_k3", "BM25 RAG (k=3)"),
+    ("bm25_k3_gated", "BM25 RAG (k=3), score-gated"),
+    ("dense_k3", "Dense RAG on the model's own states (k=3)"),
+    ("exact_name", "Exact-name RAG (name oracle)"),
+    (None, "Embedding RAG (sentence encoder)"),
+    ("slot_float", "OnlineSlotDAM Float-Delta"),
+    ("slot_ternary", "OnlineSlotDAM Ternary-Spike"),
+)
+
+
+def f4c2_rows(summary: dict, tag: str) -> list[dict]:
+    tbl = summary[tag]["table"]
+    rows = []
+    for key, label in F4C2_ARMS:
+        if key is None:
+            rows.append({"arm": label, "key": None, "pending": True})
+            continue
+        a = tbl[key]
+        m = lambda k: (a[k]["mean"] if k in a and a[k].get("mean") is not None else None)  # noqa: E731
+        ps = a["t1.free"]["per_seed"]
+        rows.append({"arm": label, "key": key, "memory": key.startswith("slot"),
+                     "held_free": m("t1.free"), "held_free_min": min(ps), "held_free_max": max(ps),
+                     "held_cons": m("t1.cons"), "t2_new": m("t2.new"), "t2_old": m("t2.old"),
+                     "t3_held_free": None if key.startswith("incontext") else m("t3.free"),
+                     "t4_kl": m("t4.kl"), "prompt_tokens": m("tokens")})
+    return rows
+
+
 def load_results(results_dir: str) -> dict:
     out = {}
     for tag in MODEL_ORDER:
@@ -79,6 +113,11 @@ def load_results(results_dir: str) -> dict:
             bj = json.load(open(bl))
             m["baselines"] = baseline_rows(bj)
             m["timing"] = bj.get("slotdam_streaming_timing", {})
+        f4 = os.path.join(results_dir, "f4c2", "summary_f4c.json")
+        if os.path.exists(f4) and tag in json.load(open(f4)):
+            s = json.load(open(f4))
+            m["baselines"] = f4c2_rows(s, tag)
+            m["baselines_verdict"] = s[tag]["verdict"]
         tk = os.path.join(d, f"train_key_{tag}.json")
         if os.path.exists(tk):
             m["keynet"] = json.load(open(tk))["seeds"]
@@ -99,13 +138,17 @@ def arms_markdown(rows) -> str:
 
 
 def baselines_markdown(rows) -> str:
-    h = ("| Method | T1 held-out (free) [min–max] | T1 held-out (cons.) | T2 new | T3 held-out | T4 KL | Prompt tokens |\n"
-         "| --- | ---: | ---: | ---: | ---: | ---: | ---: |\n")
+    h = ("| Method | T1 held-out (free) [min–max] | T1 held-out (cons.) | T2 new / old | T3 held-out | T4 KL | Added prompt tokens |\n"
+         "| --- | ---: | ---: | :---: | ---: | ---: | ---: |\n")
     for r in rows:
-        kl = "—" if r["t4_kl"] is None else f"{r['t4_kl']:.5f}"
+        if r.get("pending"):
+            h += f"| {r['arm']} | *in progress* | | | | | |\n"
+            continue
+        b = "**" if r.get("memory") else ""
+        kl = "—" if r["t4_kl"] is None else f"{r['t4_kl']:.4f}"
         tk = "—" if r["prompt_tokens"] is None else f"{r['prompt_tokens']:,.0f}"
-        h += (f"| {r['arm']} | {_pct(r['held_free'])} [{_pct(r['held_free_min'])}–{_pct(r['held_free_max'])}] | "
-              f"{_pct(r['held_cons'])} | {_pct(r['t2_new'])} | {_pct(r['t3_held_free'])} | {kl} | {tk} |\n")
+        h += (f"| {b}{r['arm']}{b} | {b}{_pct(r['held_free'])}{b} [{_pct(r['held_free_min'])}–{_pct(r['held_free_max'])}] | "
+              f"{_pct(r['held_cons'])} | {_pct(r['t2_new'])} / {_pct(r.get('t2_old'))} | {_pct(r['t3_held_free'])} | {kl} | {tk} |\n")
     return h
 
 

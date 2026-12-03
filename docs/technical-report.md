@@ -16,8 +16,10 @@ neurons. On a synthetic world of 720 facts per seed, the memory recalls 86.7% of
 held-out paraphrases on Gemma 3 270M (82.2% ternary), 73.5% on Qwen2.5-1.5B-Instruct (73.9%
 ternary) and 69.5% on Gemma 3 1B-IT (57.3% ternary), keeps ≥ 97.9% of that after 16k tokens of
 unrelated stream, and changes next-token predictions on unrelated prose by a mean KL of at most
-0.001. In-context prompting and parser-free BM25 retrieval are far behind at both sizes; an
-exact-name retrieval oracle beats the memory on static recall at 1.5B but not on overwrites.
+0.001. In a pre-registered comparison with outside baselines, the memory beats every prompt-based
+method on Gemma 3 270M, including an exact-name retrieval oracle. On Qwen2.5-1.5B plain BM25
+retrieval ties it on static recall and the oracle beats it, but the memory leads every retrieval
+method by more than 30 points on corrections.
 
 ## 1. Problem
 
@@ -132,18 +134,26 @@ paraphrases less well, so ternarisation only removes signal (−12.2 points). Co
 spike updates track the float memory within 2.2 points on every backbone; we read this as the
 update rule being robust and the 2-bit key code being model-dependent.
 
-**Outside baselines.** On identical worlds and queries: the base model alone recalls 0.1%;
-putting all 720 clean statements in the prompt (9k tokens) gives 7.6% on Gemma 3 270M, whose
-local attention cannot reach most of the prompt, and 26.3% on Qwen2.5-1.5B; BM25 retrieval of the
-top three statements gives 42.9% and 62.3%. An oracle that retrieves every statement containing
-the queried person's exact name reaches 61.6% on Gemma 3 270M (below the memory) and 77.4% free /
-95.9% constrained on Qwen2.5-1.5B (above it). After overwrites the oracle's prompt holds the old
-and the new statement together and new-answer recall falls to 41.8%, against 68.9% for the
-float memory. A dense-embedding retrieval baseline is being replicated and will be added.
+**Outside baselines.** A pre-registered comparison on identical worlds and queries, with one
+scorer for every arm, sentence-level retrieval, and gates tuned on seed 200 to the same damage
+budget (`results/f4c2/`). The base model alone recalls 0.1%. Putting all 720 statements in the
+prompt (~18k tokens) gives 7.9% on Gemma 3 270M, whose local attention cannot reach most of the
+prompt, and 21.7% on Qwen2.5-1.5B. Gated BM25 top-3 gives 58.9% and 74.6%. An oracle that
+retrieves every sentence containing the queried person's exact name gives 66.6% and 83.3% (97.0%
+constrained). Pre-registered verdicts: on Gemma 3 270M the memory wins (+27.7 points over gated
+BM25, 5/5 seeds, p = 0.0003); on Qwen2.5-1.5B the result is inconclusive, because BM25 ties the
+memory on recall (74.6 vs 73.5) while the memory leads every retrieval arm by more than 30 points
+on corrections: after one correction, retrieval shows the old and new statement together and the
+model gives the new answer 37.6% of the time (BM25) against 68.9% for the float memory. Dense
+retrieval from the frozen model's own hidden states fails (25%); a sentence-encoder retrieval
+baseline is being run separately. One caveat favours the memory: its writes are told where the
+answer sits in each statement, which the retrieval arms never are.
 
-**Cost.** A query costs one forward pass over the question (≈10 tokens) plus one read over 720
-slots; streamed one query at a time on an M-series GPU this took 35–36 ms on Qwen2.5-1.5B against
-85 ms per query for batched exact-name RAG with ≈84 prompt tokens. The sparse codes shrink key
+**Cost.** A query costs one forward pass over the question plus one read over 720 slots (about
+0.2 ms), with no added prompt tokens; retrieval adds about 36 tokens per question for top-3. At
+batch size 1 on an M-series GPU, Qwen2.5-1.5B answered in a median 43–44 ms with the memory
+against 64–68 ms with BM25 or exact-name retrieval (other jobs shared the machine, so these vary
+about 3× between seeds). The sparse codes shrink key
 storage 10–16×, but NumPy sparse scoring on a laptop CPU is far slower than dense float32 BLAS
 (66–225 ms vs 0.4 ms for 1,000 queries × 1,200 slots), so their benefit today is memory, not
 speed.
@@ -152,8 +162,8 @@ speed.
 
 The world is synthetic: 720 templated facts per seed, mostly closed answer sets, one sentence per
 fact. Scoring is first-token. The memory is a learned lookup keyed on the model's own states; it
-does not compose or reason over stored facts. An exact-name RAG oracle outperforms it on static
-recall at 1.5B. Recall drops with scale and instruction tuning in our three backbones, and we
+does not compose or reason over stored facts. At 1.5B, plain BM25 retrieval ties it on static recall
+and an exact-name oracle outperforms it; its advantage there is corrections. Recall drops with scale and instruction tuning in our three backbones, and we
 cannot separate the two. 8–17% of overwritten facts still return the stale answer. We have not
 tested multi-token answers beyond first-token scoring, natural-language streams, or more than
 ~1,200 slots.

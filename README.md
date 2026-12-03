@@ -24,8 +24,8 @@ write-up:
 | Gemma 3 1B-IT (boundary case) | 69.5% | 57.3% | 98.6% / 99.1% | 0.0003 / 0.0003 |
 
 Read the [limits](#honest-limits) before quoting these: the world is synthetic and small, scoring
-is first-token, the memory behaves like retrieval, and an exact-name retrieval oracle beats it on
-static recall at 1.5B.
+is first-token, the memory behaves like retrieval, and at 1.5B plain BM25 retrieval ties it on
+static recall (an exact-name oracle beats it). Its clear advantage there is corrections.
 
 ---
 
@@ -132,41 +132,62 @@ spiking updates (Spike-PESP) stay within 2.2 points. The spike *update* rule tra
 
 ### Against outside baselines (same worlds, same queries)
 
-Gemma 3 270M:
+From a pre-registered comparison in which every arm, the memory included, goes through one scorer;
+retrieval indexes single sentences, and every gated arm is tuned on the seed-200 world to stay under
+the same damage budget on unrelated prose (T4 KL ≤ 0.003). Result files: [`results/f4c2/`](results/f4c2).
+"Added prompt tokens" counts context put in front of the question; the memory adds none.
 
-| Method | T1 held-out (free) [min–max] | T1 held-out (cons.) | T2 new | T3 held-out | T4 KL | Prompt tokens |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Base model, no context | 0.1 [0.0–0.2] | 8.5 | — | — | — | 10 |
-| In-context, 720 clean facts | 7.6 [4.1–9.5] | 10.1 | 20.2 | — | 0.20855 | 9,327 |
-| In-context, full statement stream | 7.9 [5.1–11.1] | 11.3 | 21.7 | — | 0.55704 | 18,382 |
-| BM25 RAG (k=1) | 34.3 [30.6–40.0] | 43.7 | 24.5 | 28.1 | — | 34 |
-| BM25 RAG (k=3) | 42.9 [31.9–48.7] | 61.6 | 36.1 | 39.1 | 0.27047 | 84 |
-| BM25 RAG (k=3), score-gated | 42.9 [31.9–48.7] | 61.6 | — | — | 0.00025 | — |
-| Exact-name RAG *(oracle name parser)* | 61.6 [53.3–71.0] | 84.7 | 47.3 | 61.6 | 0.00000 | 87 |
-| Embedding RAG | *replication in progress* | | | | | |
-| **OnlineSlotDAM Float-Delta** | **86.7** [83.8–89.0] | 85.5 | 78.6 | 86.5 | 0.00100 | ~10 |
-| **OnlineSlotDAM Ternary-Spike** | **82.2** [79.1–84.4] | 81.1 | 70.7 | 81.9 | 0.00021 | ~10 |
+**Gemma 3 270M** — pre-registered verdict: **memory wins** (+27.7 points over gated BM25 top-3 on
+held-out recall, 5 of 5 seeds, p = 0.0003, at matched damage).
 
-Qwen2.5-1.5B-Instruct:
+| Method | T1 held-out (free) [min–max] | T1 held-out (cons.) | T2 new / old | T3 held-out | T4 KL | Added prompt tokens |
+| --- | ---: | ---: | :---: | ---: | ---: | ---: |
+| Base model, no context | 0.1 [0.0–0.2] | 8.5 | 0.0 / 0.1 | 0.1 | 0.0000 | 0 |
+| In-context, all 720 statements | 7.9 [5.1–11.1] | 11.3 | 21.7 / 8.2 | — | 0.5309 | 18,372 |
+| BM25 RAG (k=1) | 42.4 [33.2–49.4] | 53.8 | 20.3 / 29.5 | 43.5 | 0.1574 | 12 |
+| BM25 RAG (k=3) | 60.6 [55.3–70.6] | 79.3 | 41.3 / 27.2 | 61.4 | 0.2900 | 38 |
+| BM25 RAG (k=3), score-gated | 58.9 [51.3–70.6] | 77.6 | 41.3 / 27.2 | 60.7 | 0.0003 | 36 |
+| Dense RAG on the model's own states (k=3) | 26.4 [16.7–30.3] | 37.2 | 27.2 / 17.7 | 26.3 | 0.2766 | 37 |
+| Exact-name RAG (name oracle) | 66.6 [59.7–77.4] | 86.7 | 50.4 / 22.8 | 66.6 | 0.0000 | 39 |
+| Embedding RAG (sentence encoder) | *in progress* | | | | | |
+| **OnlineSlotDAM Float-Delta** | **86.7** [83.7–89.0] | 85.5 | 78.6 / 14.7 | 86.5 | 0.0010 | 0 |
+| **OnlineSlotDAM Ternary-Spike** | **82.2** [79.1–84.4] | 81.1 | 70.7 / 16.6 | 81.9 | 0.0002 | 0 |
 
-| Method | T1 held-out (free) [min–max] | T1 held-out (cons.) | T2 new | T3 held-out | T4 KL | Prompt tokens |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Base model, no context | 0.1 [0.0–0.3] | 8.6 | — | — | — | 9 |
-| In-context, 720 clean facts | 26.3 [18.8–33.5] | 26.5 | 27.7 | — | 0.27878 | 8,850 |
-| In-context, full statement stream | 21.6 [16.3–26.2] | 24.6 | 25.4 | — | 0.67481 | 17,925 |
-| BM25 RAG (k=1) | 39.9 [34.5–45.9] | 47.0 | 27.4 | 34.3 | — | 33 |
-| BM25 RAG (k=3) | 62.3 [51.3–69.3] | 78.3 | 36.9 | 53.6 | 0.38946 | 81 |
-| BM25 RAG (k=3), score-gated | 62.3 [51.3–69.3] | 78.3 | — | — | 0.00055 | — |
-| **Exact-name RAG** *(oracle name parser)* | **77.4** [66.5–87.3] | **95.9** | 41.8 | **77.4** | 0.00000 | 84 |
-| Embedding RAG | *replication in progress* | | | | | |
-| OnlineSlotDAM Float-Delta | 73.5 [67.8–79.4] | 66.9 | **68.9** | 72.3 | 0.00000 | ~10 |
-| OnlineSlotDAM Ternary-Spike | 73.9 [69.2–81.7] | 71.4 | 62.2 | 72.4 | 0.00000 | ~10 |
+**Qwen2.5-1.5B-Instruct** — pre-registered verdict: **inconclusive**. On recall, gated BM25 ties the
+memory (74.6 vs 73.5, p = 0.58) and the exact-name oracle beats it; on corrections the memory leads
+every retrieval arm by more than 30 points.
 
-In-context prompting fails at both sizes (Gemma 3 270M attends locally on 15 of 18 layers, so
-most of a 9k-token prompt is out of reach; Qwen reads it but still only reaches 21–26%). BM25
-needs no name parser but retrieves the wrong person often. Given an oracle that pulls every
-sentence containing the exact name, Qwen2.5-1.5B reads three retrieved sentences better than the
-memory recalls them — see the limits below.
+| Method | T1 held-out (free) [min–max] | T1 held-out (cons.) | T2 new / old | T3 held-out | T4 KL | Added prompt tokens |
+| --- | ---: | ---: | :---: | ---: | ---: | ---: |
+| Base model, no context | 0.1 [0.0–0.3] | 8.5 | 0.3 / 0.2 | 0.1 | 0.0000 | 0 |
+| In-context, all 720 statements | 21.7 [17.0–26.1] | 25.1 | 26.1 / 9.6 | — | 0.6707 | 17,917 |
+| BM25 RAG (k=1) | 51.6 [43.5–57.6] | 59.1 | 22.3 / 34.7 | 52.9 | 0.2799 | 13 |
+| BM25 RAG (k=3) | 77.3 [72.0–87.3] | 90.0 | 37.6 / 41.0 | 75.0 | 0.3704 | 36 |
+| BM25 RAG (k=3), score-gated | 74.6 [63.7–87.3] | 87.2 | 37.6 / 41.0 | 73.6 | 0.0011 | 35 |
+| Dense RAG on the model's own states (k=3) | 24.7 [17.5–31.7] | 31.1 | 21.9 / 20.6 | 24.6 | 0.3145 | 36 |
+| Exact-name RAG (name oracle) | 83.3 [73.2–94.7] | 97.0 | 49.9 / 27.8 | 83.3 | 0.0000 | 38 |
+| Embedding RAG (sentence encoder) | *in progress* | | | | | |
+| **OnlineSlotDAM Float-Delta** | **73.5** [67.8–79.4] | 66.9 | 68.9 / 11.2 | 72.3 | 0.0000 | 0 |
+| **OnlineSlotDAM Ternary-Spike** | **73.9** [69.2–81.7] | 71.4 | 62.2 / 8.2 | 72.4 | 0.0000 | 0 |
+
+What this says about where the memory is useful:
+
+* **Tiny models (≈ 270M):** the memory beats every prompt-based method, the name oracle included. A
+  270M model cannot use what is in its prompt: all 720 statements in context give 8%, and three
+  perfectly retrieved sentences give 67%.
+* **Small instruct models (≈ 1.5B), static facts:** plain retrieval is enough. BM25 top-3 matches
+  the memory on recall, and exact-name lookup beats it (83.3% free, 97.0% constrained), at about
+  36 extra prompt tokens per question.
+* **When facts change, at both sizes:** after one correction, retrieval puts the old and the new
+  statement side by side and Qwen still answers the old one 41% of the time. The memory updates the
+  slot: 69% new-answer recall against 38% for BM25, with 8–11% stale.
+* **Dense retrieval from the frozen model's own hidden states does not work** (25%). A proper
+  sentence-encoder retrieval baseline is being run separately and will fill the "in progress" row.
+
+The `onlineslotdam baselines` command in this package is the earlier, simpler harness (whole
+stored strings as documents, no damage-matched gates); it gives lower BM25 and exact-name numbers
+(e.g. 62.3% for BM25 top-3 on Qwen) and is kept for reference. Porting the pre-registered harness
+into the package is planned.
 
 ## Honest limits
 
@@ -179,11 +200,12 @@ memory recalls them — see the limits below.
 * **It behaves like retrieval, not like learning.** The memory adds a stored answer direction to
   the last residual when a stored subject and relation match. It does not compose facts, reason
   over them, or change what the model knows beyond that lookup.
-* **Exact-name RAG beats it on static recall at 1.5B.** On Qwen2.5-1.5B, retrieving every
-  statement that contains the exact name gives 77.4% free / 95.9% constrained recall versus 73.9%
-  / 71.4% for Ternary-Spike. The memory keeps three advantages there: overwrites (68.9% vs 41.8%
-  new-answer recall, because RAG leaves the old and new statement side by side), ~10 prompt tokens
-  instead of ~84, and no name parser at all (parser-free BM25 drops to 62.3%).
+* **Plain retrieval ties it on static recall at 1.5B.** On Qwen2.5-1.5B, gated BM25 top-3 reaches
+  74.6% against 73.5% (float) and 73.9% (ternary), and exact-name lookup reaches 83.3% free /
+  97.0% constrained. The memory keeps three advantages there: corrections (68.9% vs 37.6%
+  new-answer recall for BM25, because retrieval leaves the old and new statement side by side), no
+  added prompt tokens instead of ~36, and nothing to index or retrieve at query time. Its writes,
+  however, are told where the answer sits in each statement, which the retrieval arms never get.
 * **Scale.** Recall falls from 86.7% (270M base) to 73.5% (1.5B instruct) and 69.5% (1B
   instruct) with the same recipe; the ternary key code fails outright on Gemma 3 1B-IT. We have
   not separated model size from instruction tuning.
@@ -206,7 +228,7 @@ copy. Activation caches and KeyNet adapters go to `$SLOTDAM_HOME` (default
 
 ```bash
 onlineslotdam all       --model gemma3-270m --out runs   # caches, 3 KeyNets, tune on seed 200, eval seeds 0..4
-onlineslotdam baselines --model gemma3-270m --out runs   # in-context, BM25 and exact-name RAG
+onlineslotdam baselines --model gemma3-270m --out runs   # earlier baseline harness (see the baselines section)
 onlineslotdam table runs                                 # same tables as above, from your own run
 ```
 
@@ -261,7 +283,8 @@ print(mem.predict_next("Everyone knows that Mara Velt comes from"))   # edit_tok
 | KeyNet geometry on the tuning world | `onlineslotdam train-keys` | `results/<model>/train_key_<model>.json` |
 | Calibrated thresholds | `onlineslotdam tune` | `results/<model>/tuning_<model>.json` |
 | Memory arms, T1–T4 | `onlineslotdam eval` | `results/<model>/eval_<model>.json` |
-| Outside baselines | `onlineslotdam baselines` | `results/<model>/baselines_<model>.json` |
+| Outside baselines (tables above) | pre-registered harness, not yet in the package | `results/f4c2/` |
+| Outside baselines (earlier harness) | `onlineslotdam baselines` | `results/<model>/baselines_<model>.json` |
 
 **Provenance of the Gemma 3 270M tables.** The Qwen and Gemma 3 1B results were produced by the
 pipeline in this repository. The Gemma 3 270M results came from the study that first developed
@@ -284,7 +307,7 @@ onlineslotdam/
   memory.py     OnlineSlotDAM (float / ternary keys, delta / LIF-spike / scalar updates)
   scoring.py    frozen readout and the T1–T4 suites
   pipeline.py   calibration on seed 200 and evaluation on seeds 0..4
-  baselines.py  in-context, BM25 and exact-name RAG on the same worlds
+  baselines.py  earlier outside-baselines harness (in-context, BM25, exact-name RAG)
   inference.py  SlotMemory: attach a released checkpoint to a live model
   report.py     tables from result JSONs
 results/        the result JSONs behind every table above
