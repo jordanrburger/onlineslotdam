@@ -7,8 +7,8 @@
 We describe OnlineSlotDAM, an external associative memory that lets a frozen causal language
 model acquire facts from a text stream without gradient updates. Each fact occupies one slot
 addressed by a learned subject key and an untrained relation key read from the model's own
-residual stream; the slot's value is the unembedding direction of the answer token, added to the
-final residual at read time. Three small mechanisms make the memory usable as a stream
+residual stream; the slot's value is the unembedding direction of the answer token (as in the
+concurrent Prometheus Mind), added to the final residual at read time. Three small mechanisms make the memory usable as a stream
 consumer: online centring of relation keys, a background-habituation filter that refuses slots
 for generic prose, and a familiarity gate on reads. A spiking variant stores 70%-silent ternary
 keys and values and updates slots through per-coordinate leaky integrate-and-fire (LIF) error
@@ -227,10 +227,40 @@ baseline is FlyHash (Dasgupta, Stevens & Navlakha, Science 2017). The prompt-bas
 belong to the in-context and retrieval editing family of IKE (Zheng et al., 2023, arXiv
 2305.12740) and MeLLo / MQuAKE (Zhong et al., 2023, arXiv 2305.14795).
 
-What this report adds is the specific combination (a trained subject key from a mid-depth
-attention pool, a separately centred untrained relation key, a background-habituation filter on
-new slots) and a matched comparison against in-context and retrieval baselines on the same world.
-We have not compared against GRACE, WISE or Larimar on a standard editing benchmark.
+**Recent editors with a gated key-value memory.** NeuralDB (Fei et al., 2025, arXiv 2507.18028)
+represents edited facts as a neural key-value database with a non-linear gated retrieval module
+that acts only when a query involves an edited fact, and edits 10,000 facts on ZsRE and
+CounterFact. MEMOIR (Wang et al., 2025, arXiv 2506.07899) writes edits into a residual memory
+module, confining each edit to its own sparse subset of parameters and matching activation
+patterns at inference to decide which edits apply. HoReN (Fang et al., 2026, arXiv 2605.08143)
+wraps one MLP layer with a codebook whose entries are also Hopfield patterns, retrieved by angular
+similarity and refined by damped Hopfield dynamics so paraphrases reach the right entry; its read
+is close to ours. EngramEdit (Cai et al., 2026, arXiv 2610.10533) updates the shared n-gram
+embeddings of a conditional-memory model so that an edited fact comes out across wordings.
+
+**Concurrent work on memory for frozen models.** Three recent preprints attach a memory to a
+frozen model without changing its weights. Prometheus Mind (Wind, 2026, arXiv 2601.15324) stores
+facts in a table read through an attention key and value near the top of Qwen3-4B, and its stored
+value is the answer token's unembedding row, the same value we use; facts are extracted by
+trained adapters, and it has no write gate, correction mechanism or baseline comparison. Told Once
+(Washburn, 2026, Zenodo, doi:10.5281/zenodo.24231887) adds one entry per name to the built-in
+n-gram lookup memory of DeepSeek-V4.1-Flash, solving each entry's value offline, and reports
+replies on untold questions identical to the unedited model's. Ordo-M (Gavrilov, writing as
+Gavery, 2026, alphaXiv: https://www.alphaxiv.org/abs/2608.ordo-m-sparse-memory-frozen-model)
+grafts trainable per-entity value slots, addressed by entity name, onto a frozen Qwen3-8B with a
+positional gate, and reports overwriting 50 of 500 facts with no change to the other 450; its
+slots are trained by gradient and its implementation is not released. All three report stronger
+locality than our T4 test shows, and Ordo-M's overwrites leave no stale answers where ours leave
+8–17%.
+
+**What this report adds.** Not the mechanism: one slot per fact (GRACE), the Hopfield-style read
+(HoReN) and the unembedding-row value (Prometheus Mind) all exist. The contribution is the
+combination (one-pass writes from a stream with a background-habituation filter on new slots, a
+familiarity gate on reads, overwrite on correction, a trained subject key with a separately
+centred untrained relation key) and a pre-registered comparison against in-context and retrieval
+baselines matched for damage on the same world. We have not compared against GRACE, WISE,
+Larimar, NeuralDB, MEMOIR, HoReN or the three concurrent works on a standard editing benchmark,
+and our synthetic world cannot be scored on theirs.
 
 ## 6. Limitations
 

@@ -246,9 +246,12 @@ into the package is planned.
   instruct) with the same recipe; the ternary key code fails outright on Gemma 3 1B-IT. We have
   not separated model size from instruction tuning.
 * **Not new as a mechanism.** One slot per fact behind a similarity gate is GRACE's codebook; the
-  read is a modern-Hopfield / dense-associative-memory read; output-side injection follows kNN-LM.
-  The [technical report](docs/technical-report.md#5-related-work) lists prior work. We have not
-  compared against GRACE, WISE or Larimar on a standard editing benchmark.
+  read is a modern-Hopfield / dense-associative-memory read (as in HoReN); output-side injection
+  follows kNN-LM; and the concurrent Prometheus Mind already uses the answer's unembedding row as
+  the stored value. Concurrent frozen-model memories (Told Once, Ordo-M) report stronger locality,
+  and Ordo-M overwrites without stale answers. The
+  [technical report](docs/technical-report.md#5-related-work) lists prior and concurrent work. We
+  have not compared against any of these editors on a standard editing benchmark.
 * **Overwrites leave stale answers.** 8–17% of overwritten facts still return the old answer.
 * **CPU speed.** The sparse codes save memory (16× for ternary keys) and are 93–96% event-sparse,
   but on a laptop CPU dense float32 BLAS is still faster than NumPy sparse ternary scoring.
