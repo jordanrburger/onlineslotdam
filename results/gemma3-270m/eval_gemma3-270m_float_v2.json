@@ -1,0 +1,1323 @@
+{
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "tag": "v2",
+  "max_bg_rate": 0.0,
+  "bg_n": 4096,
+  "summary": {
+    "v1_geom": {
+      "static": {
+        "subj": {
+          "c_para": 0.8766,
+          "c_rel": 0.014
+        },
+        "rel": {
+          "c_para": 0.5552,
+          "c_cross": 0.0946
+        }
+      },
+      "online": {
+        "subj": {
+          "c_para": 0.8766,
+          "c_rel": 0.014
+        },
+        "rel": {
+          "c_para": 0.5035,
+          "c_cross": -0.0282
+        }
+      }
+    },
+    "arms": {
+      "Online-Delta": {
+        "slots": 1204.4,
+        "bg_skips_t1": 1.4,
+        "t1_skips": 0.0,
+        "t1_updates": 32.8,
+        "t1": {
+          "ident": {
+            "free": 0.95,
+            "cons": 0.9533
+          },
+          "same": {
+            "free": 0.9431,
+            "cons": 0.9317
+          },
+          "held": {
+            "free": 0.865,
+            "cons": 0.8496
+          }
+        },
+        "t1_nogate_held_free": 0.8709,
+        "t4": {
+          "loss_rise_rel": 0.0004,
+          "top1_changed": 0.0,
+          "gate_open": 0.0,
+          "mean_kl": 0.0011
+        },
+        "t2": {
+          "over_new": 0.7833,
+          "over_old": 0.1467,
+          "untouched_free": 0.8505,
+          "untouched_cons": 0.8359
+        },
+        "t2_noise": {
+          "over_new": 0.8067,
+          "distract_keep": 0.0389,
+          "distract_corrupt": 0.9067,
+          "untouched_free": 0.8471,
+          "updates": 123.6,
+          "skips": 0.0
+        },
+        "t3": {
+          "added_writes": 1969.2,
+          "added_bg_skips": 852.8,
+          "surp_cand": 2828.0,
+          "held_free": 0.8631,
+          "held_cons": 0.849
+        }
+      },
+      "Online-PESP": {
+        "slots": 1151.2,
+        "bg_skips_t1": 1.4,
+        "t1_skips": 57.4,
+        "t1_updates": 28.6,
+        "t1": {
+          "ident": {
+            "free": 0.9031,
+            "cons": 0.9072
+          },
+          "same": {
+            "free": 0.8931,
+            "cons": 0.8847
+          },
+          "held": {
+            "free": 0.819,
+            "cons": 0.8051
+          }
+        },
+        "t1_nogate_held_free": 0.825,
+        "t4": {
+          "loss_rise_rel": 0.0004,
+          "top1_changed": 0.0,
+          "gate_open": 0.0,
+          "mean_kl": 0.0011
+        },
+        "t2": {
+          "over_new": 0.7828,
+          "over_old": 0.1289,
+          "untouched_free": 0.8035,
+          "untouched_cons": 0.7897
+        },
+        "t2_noise": {
+          "over_new": 0.44,
+          "distract_keep": 0.7233,
+          "distract_corrupt": 0.1244,
+          "untouched_free": 0.8095,
+          "updates": 36.4,
+          "skips": 238.0
+        },
+        "t3": {
+          "added_writes": 1960.2,
+          "added_bg_skips": 853.8,
+          "surp_cand": 2828.0,
+          "held_free": 0.8158,
+          "held_cons": 0.8034
+        }
+      },
+      "Ablation-NoOnline": {
+        "slots": 1168.2,
+        "bg_skips_t1": 1.0,
+        "t1_skips": 0.0,
+        "t1_updates": 69.4,
+        "t1": {
+          "ident": {
+            "free": 0.9039,
+            "cons": 0.9053
+          },
+          "same": {
+            "free": 0.8947,
+            "cons": 0.8819
+          },
+          "held": {
+            "free": 0.8223,
+            "cons": 0.8043
+          }
+        },
+        "t1_nogate_held_free": 0.828,
+        "t4": {
+          "loss_rise_rel": 0.0004,
+          "top1_changed": 0.0,
+          "gate_open": 0.0,
+          "mean_kl": 0.0013
+        },
+        "t2": {
+          "over_new": 0.7989,
+          "over_old": 0.0983,
+          "untouched_free": 0.8024,
+          "untouched_cons": 0.7863
+        },
+        "t2_noise": {
+          "over_new": 0.8478,
+          "distract_keep": 0.02,
+          "distract_corrupt": 0.9156,
+          "untouched_free": 0.8022,
+          "updates": 177.0,
+          "skips": 0.0
+        },
+        "t3": {
+          "added_writes": 1999.2,
+          "added_bg_skips": 822.8,
+          "surp_cand": 2828.0,
+          "held_free": 0.8219,
+          "held_cons": 0.8031
+        }
+      },
+      "Ablation-NoBgFilter": {
+        "slots": 1205.0,
+        "bg_skips_t1": 0.0,
+        "t1_skips": 0.0,
+        "t1_updates": 33.6,
+        "t1": {
+          "ident": {
+            "free": 0.9503,
+            "cons": 0.9533
+          },
+          "same": {
+            "free": 0.9433,
+            "cons": 0.9319
+          },
+          "held": {
+            "free": 0.8649,
+            "cons": 0.8496
+          }
+        },
+        "t1_nogate_held_free": 0.8708,
+        "t4": {
+          "loss_rise_rel": 0.6772,
+          "top1_changed": 0.0863,
+          "gate_open": 0.0921,
+          "mean_kl": 1.4115
+        },
+        "t2": {
+          "over_new": 0.7833,
+          "over_old": 0.1467,
+          "untouched_free": 0.8506,
+          "untouched_cons": 0.836
+        },
+        "t2_noise": {
+          "over_new": 0.8067,
+          "distract_keep": 0.0389,
+          "distract_corrupt": 0.9067,
+          "untouched_free": 0.8472,
+          "updates": 124.4,
+          "skips": 0.0
+        },
+        "t3": {
+          "added_writes": 2759.4,
+          "added_bg_skips": 0.0,
+          "surp_cand": 2828.0,
+          "held_free": 0.8631,
+          "held_cons": 0.8493
+        }
+      }
+    }
+  },
+  "per_seed": {
+    "0": {
+      "v1_geom": {
+        "static": {
+          "subj": {
+            "c_para": 0.8786992430686951,
+            "c_rel": 0.015085362829267979
+          },
+          "rel": {
+            "c_para": 0.5437209010124207,
+            "c_cross": 0.08622190356254578
+          }
+        },
+        "online": {
+          "subj": {
+            "c_para": 0.8786992430686951,
+            "c_rel": 0.015085362829267979
+          },
+          "rel": {
+            "c_para": 0.4956245720386505,
+            "c_cross": -0.030383316799998283
+          }
+        }
+      },
+      "arms": {
+        "Online-Delta": {
+          "slots": 1214,
+          "bg_skips_t1": 2,
+          "t1_skips": 0,
+          "t1_updates": 28,
+          "t1": {
+            "ident": {
+              "free": 0.9569444444444445,
+              "cons": 0.9597222222222223
+            },
+            "same": {
+              "free": 0.9486111111111111,
+              "cons": 0.9347222222222222
+            },
+            "held": {
+              "free": 0.8861111111111111,
+              "cons": 0.8657407407407408
+            }
+          },
+          "t1_nogate_held_free": 0.8986111111111111,
+          "t4": {
+            "loss_rise_rel": 0.0002273658260048518,
+            "top1_changed": 5e-05,
+            "gate_open": 5e-05,
+            "mean_kl": 0.0004417252540588379
+          },
+          "t2": {
+            "over_new": 0.6833333333333333,
+            "over_old": 0.2583333333333333,
+            "untouched_free": 0.8655864197530864,
+            "untouched_cons": 0.8450617283950618
+          },
+          "t2_noise": {
+            "over_new": 0.7277777777777779,
+            "distract_keep": 0.011111111111111112,
+            "distract_corrupt": 0.961111111111111,
+            "untouched_free": 0.867283950617284,
+            "updates": 119,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 1970,
+            "added_bg_skips": 852,
+            "surp_cand": 2828,
+            "held_free": 0.8833333333333333,
+            "held_cons": 0.8625000000000002
+          }
+        },
+        "Online-PESP": {
+          "slots": 1160,
+          "bg_skips_t1": 2,
+          "t1_skips": 58,
+          "t1_updates": 24,
+          "t1": {
+            "ident": {
+              "free": 0.9111111111111111,
+              "cons": 0.9111111111111111
+            },
+            "same": {
+              "free": 0.8972222222222221,
+              "cons": 0.8791666666666668
+            },
+            "held": {
+              "free": 0.8310185185185185,
+              "cons": 0.8092592592592592
+            }
+          },
+          "t1_nogate_held_free": 0.8439814814814816,
+          "t4": {
+            "loss_rise_rel": 0.00022175743660388962,
+            "top1_changed": 5e-05,
+            "gate_open": 5e-05,
+            "mean_kl": 0.00043281526565551757
+          },
+          "t2": {
+            "over_new": 0.7027777777777777,
+            "over_old": 0.22777777777777777,
+            "untouched_free": 0.8106481481481481,
+            "untouched_cons": 0.7915123456790124
+          },
+          "t2_noise": {
+            "over_new": 0.36111111111111116,
+            "distract_keep": 0.7666666666666666,
+            "distract_corrupt": 0.1111111111111111,
+            "untouched_free": 0.824537037037037,
+            "updates": 32,
+            "skips": 241
+          },
+          "t3": {
+            "added_writes": 1958,
+            "added_bg_skips": 851,
+            "surp_cand": 2828,
+            "held_free": 0.8287037037037036,
+            "held_cons": 0.8064814814814815
+          }
+        },
+        "Ablation-NoOnline": {
+          "slots": 1176,
+          "bg_skips_t1": 1,
+          "t1_skips": 0,
+          "t1_updates": 67,
+          "t1": {
+            "ident": {
+              "free": 0.9041666666666667,
+              "cons": 0.9041666666666667
+            },
+            "same": {
+              "free": 0.8958333333333334,
+              "cons": 0.8819444444444443
+            },
+            "held": {
+              "free": 0.8347222222222221,
+              "cons": 0.8087962962962963
+            }
+          },
+          "t1_nogate_held_free": 0.8481481481481481,
+          "t4": {
+            "loss_rise_rel": 0.0003878445465350828,
+            "top1_changed": 5e-05,
+            "gate_open": 5e-05,
+            "mean_kl": 0.000892640495300293
+          },
+          "t2": {
+            "over_new": 0.75,
+            "over_old": 0.16944444444444445,
+            "untouched_free": 0.8128086419753086,
+            "untouched_cons": 0.7898148148148149
+          },
+          "t2_noise": {
+            "over_new": 0.7777777777777778,
+            "distract_keep": 0.011111111111111112,
+            "distract_corrupt": 0.961111111111111,
+            "untouched_free": 0.8152777777777778,
+            "updates": 169,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 2003,
+            "added_bg_skips": 819,
+            "surp_cand": 2828,
+            "held_free": 0.8337962962962963,
+            "held_cons": 0.8069444444444445
+          }
+        },
+        "Ablation-NoBgFilter": {
+          "slots": 1216,
+          "bg_skips_t1": 0,
+          "t1_skips": 0,
+          "t1_updates": 28,
+          "t1": {
+            "ident": {
+              "free": 0.9569444444444445,
+              "cons": 0.9625
+            },
+            "same": {
+              "free": 0.9486111111111111,
+              "cons": 0.9347222222222222
+            },
+            "held": {
+              "free": 0.8856481481481481,
+              "cons": 0.8657407407407408
+            }
+          },
+          "t1_nogate_held_free": 0.8981481481481483,
+          "t4": {
+            "loss_rise_rel": 0.872114636579335,
+            "top1_changed": 0.09905,
+            "gate_open": 0.10505,
+            "mean_kl": 1.8101535858154296
+          },
+          "t2": {
+            "over_new": 0.6833333333333333,
+            "over_old": 0.2583333333333333,
+            "untouched_free": 0.8655864197530864,
+            "untouched_cons": 0.8455246913580247
+          },
+          "t2_noise": {
+            "over_new": 0.7277777777777779,
+            "distract_keep": 0.011111111111111112,
+            "distract_corrupt": 0.961111111111111,
+            "untouched_free": 0.867283950617284,
+            "updates": 119,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 2764,
+            "added_bg_skips": 0,
+            "surp_cand": 2828,
+            "held_free": 0.8828703703703704,
+            "held_cons": 0.862962962962963
+          }
+        }
+      }
+    },
+    "1": {
+      "v1_geom": {
+        "static": {
+          "subj": {
+            "c_para": 0.8525124192237854,
+            "c_rel": 0.014903874136507511
+          },
+          "rel": {
+            "c_para": 0.5807604789733887,
+            "c_cross": 0.07563231140375137
+          }
+        },
+        "online": {
+          "subj": {
+            "c_para": 0.8525124192237854,
+            "c_rel": 0.014903874136507511
+          },
+          "rel": {
+            "c_para": 0.5272128582000732,
+            "c_cross": -0.058182500302791595
+          }
+        }
+      },
+      "arms": {
+        "Online-Delta": {
+          "slots": 1197,
+          "bg_skips_t1": 2,
+          "t1_skips": 0,
+          "t1_updates": 40,
+          "t1": {
+            "ident": {
+              "free": 0.9444444444444445,
+              "cons": 0.9444444444444443
+            },
+            "same": {
+              "free": 0.9402777777777778,
+              "cons": 0.9222222222222222
+            },
+            "held": {
+              "free": 0.8374999999999999,
+              "cons": 0.8115740740740741
+            }
+          },
+          "t1_nogate_held_free": 0.8425925925925926,
+          "t4": {
+            "loss_rise_rel": 0.0,
+            "top1_changed": 0.0,
+            "gate_open": 0.0,
+            "mean_kl": 0.0
+          },
+          "t2": {
+            "over_new": 0.7444444444444445,
+            "over_old": 0.2,
+            "untouched_free": 0.8294753086419754,
+            "untouched_cons": 0.8058641975308642
+          },
+          "t2_noise": {
+            "over_new": 0.8,
+            "distract_keep": 0.016666666666666666,
+            "distract_corrupt": 0.9444444444444444,
+            "untouched_free": 0.8185185185185185,
+            "updates": 119,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 1974,
+            "added_bg_skips": 849,
+            "surp_cand": 2828,
+            "held_free": 0.8342592592592593,
+            "held_cons": 0.8087962962962963
+          }
+        },
+        "Online-PESP": {
+          "slots": 1145,
+          "bg_skips_t1": 2,
+          "t1_skips": 59,
+          "t1_updates": 33,
+          "t1": {
+            "ident": {
+              "free": 0.8958333333333334,
+              "cons": 0.9
+            },
+            "same": {
+              "free": 0.8958333333333334,
+              "cons": 0.8847222222222223
+            },
+            "held": {
+              "free": 0.8009259259259259,
+              "cons": 0.7777777777777777
+            }
+          },
+          "t1_nogate_held_free": 0.8055555555555557,
+          "t4": {
+            "loss_rise_rel": 0.0,
+            "top1_changed": 0.0,
+            "gate_open": 0.0,
+            "mean_kl": 0.0
+          },
+          "t2": {
+            "over_new": 0.7527777777777778,
+            "over_old": 0.17777777777777776,
+            "untouched_free": 0.7811728395061728,
+            "untouched_cons": 0.7592592592592592
+          },
+          "t2_noise": {
+            "over_new": 0.5055555555555555,
+            "distract_keep": 0.6555555555555556,
+            "distract_corrupt": 0.13333333333333333,
+            "untouched_free": 0.7782407407407407,
+            "updates": 40,
+            "skips": 236
+          },
+          "t3": {
+            "added_writes": 1971,
+            "added_bg_skips": 849,
+            "surp_cand": 2828,
+            "held_free": 0.799074074074074,
+            "held_cons": 0.7782407407407407
+          }
+        },
+        "Ablation-NoOnline": {
+          "slots": 1146,
+          "bg_skips_t1": 2,
+          "t1_skips": 0,
+          "t1_updates": 91,
+          "t1": {
+            "ident": {
+              "free": 0.8777777777777778,
+              "cons": 0.8819444444444445
+            },
+            "same": {
+              "free": 0.8722222222222222,
+              "cons": 0.8597222222222222
+            },
+            "held": {
+              "free": 0.7796296296296296,
+              "cons": 0.7467592592592592
+            }
+          },
+          "t1_nogate_held_free": 0.7828703703703703,
+          "t4": {
+            "loss_rise_rel": 0.0,
+            "top1_changed": 0.0,
+            "gate_open": 0.0,
+            "mean_kl": 0.0
+          },
+          "t2": {
+            "over_new": 0.7444444444444445,
+            "over_old": 0.10833333333333334,
+            "untouched_free": 0.7645061728395062,
+            "untouched_cons": 0.7316358024691358
+          },
+          "t2_noise": {
+            "over_new": 0.8277777777777777,
+            "distract_keep": 0.022222222222222223,
+            "distract_corrupt": 0.9166666666666667,
+            "untouched_free": 0.7641975308641976,
+            "updates": 191,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 2001,
+            "added_bg_skips": 821,
+            "surp_cand": 2828,
+            "held_free": 0.7791666666666667,
+            "held_cons": 0.7462962962962963
+          }
+        },
+        "Ablation-NoBgFilter": {
+          "slots": 1196,
+          "bg_skips_t1": 0,
+          "t1_skips": 0,
+          "t1_updates": 43,
+          "t1": {
+            "ident": {
+              "free": 0.9444444444444445,
+              "cons": 0.9402777777777778
+            },
+            "same": {
+              "free": 0.9402777777777778,
+              "cons": 0.9208333333333334
+            },
+            "held": {
+              "free": 0.837037037037037,
+              "cons": 0.8101851851851851
+            }
+          },
+          "t1_nogate_held_free": 0.8421296296296297,
+          "t4": {
+            "loss_rise_rel": 1.0672757321392081,
+            "top1_changed": 0.18625,
+            "gate_open": 0.2021,
+            "mean_kl": 2.2416892333984375
+          },
+          "t2": {
+            "over_new": 0.7444444444444445,
+            "over_old": 0.2,
+            "untouched_free": 0.8294753086419754,
+            "untouched_cons": 0.8044753086419753
+          },
+          "t2_noise": {
+            "over_new": 0.8,
+            "distract_keep": 0.016666666666666666,
+            "distract_corrupt": 0.9444444444444444,
+            "untouched_free": 0.8185185185185185,
+            "updates": 122,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 2751,
+            "added_bg_skips": 0,
+            "surp_cand": 2828,
+            "held_free": 0.8333333333333334,
+            "held_cons": 0.8083333333333332
+          }
+        }
+      }
+    },
+    "2": {
+      "v1_geom": {
+        "static": {
+          "subj": {
+            "c_para": 0.8825870752334595,
+            "c_rel": 0.014372753910720348
+          },
+          "rel": {
+            "c_para": 0.4861518442630768,
+            "c_cross": 0.13011053204536438
+          }
+        },
+        "online": {
+          "subj": {
+            "c_para": 0.8825870752334595,
+            "c_rel": 0.014372753910720348
+          },
+          "rel": {
+            "c_para": 0.432630717754364,
+            "c_cross": 0.009241685271263123
+          }
+        }
+      },
+      "arms": {
+        "Online-Delta": {
+          "slots": 1191,
+          "bg_skips_t1": 1,
+          "t1_skips": 0,
+          "t1_updates": 31,
+          "t1": {
+            "ident": {
+              "free": 0.951388888888889,
+              "cons": 0.9500000000000001
+            },
+            "same": {
+              "free": 0.9458333333333333,
+              "cons": 0.9347222222222221
+            },
+            "held": {
+              "free": 0.875,
+              "cons": 0.8680555555555557
+            }
+          },
+          "t1_nogate_held_free": 0.8787037037037037,
+          "t4": {
+            "loss_rise_rel": 0.0,
+            "top1_changed": 0.0,
+            "gate_open": 0.0,
+            "mean_kl": 0.0
+          },
+          "t2": {
+            "over_new": 0.8444444444444444,
+            "over_old": 0.06944444444444445,
+            "untouched_free": 0.8591049382716051,
+            "untouched_cons": 0.856172839506173
+          },
+          "t2_noise": {
+            "over_new": 0.8777777777777778,
+            "distract_keep": 0.016666666666666666,
+            "distract_corrupt": 0.9166666666666667,
+            "untouched_free": 0.8546296296296295,
+            "updates": 132,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 1958,
+            "added_bg_skips": 862,
+            "surp_cand": 2828,
+            "held_free": 0.8689814814814815,
+            "held_cons": 0.8657407407407408
+          }
+        },
+        "Online-PESP": {
+          "slots": 1126,
+          "bg_skips_t1": 1,
+          "t1_skips": 65,
+          "t1_updates": 31,
+          "t1": {
+            "ident": {
+              "free": 0.8944444444444445,
+              "cons": 0.8972222222222221
+            },
+            "same": {
+              "free": 0.8874999999999998,
+              "cons": 0.8819444444444443
+            },
+            "held": {
+              "free": 0.8175925925925926,
+              "cons": 0.8143518518518519
+            }
+          },
+          "t1_nogate_held_free": 0.8212962962962963,
+          "t4": {
+            "loss_rise_rel": 0.0,
+            "top1_changed": 0.0,
+            "gate_open": 0.0,
+            "mean_kl": 0.0
+          },
+          "t2": {
+            "over_new": 0.825,
+            "over_old": 0.075,
+            "untouched_free": 0.8007716049382716,
+            "untouched_cons": 0.7984567901234568
+          },
+          "t2_noise": {
+            "over_new": 0.4444444444444444,
+            "distract_keep": 0.7611111111111111,
+            "distract_corrupt": 0.15,
+            "untouched_free": 0.7983024691358026,
+            "updates": 40,
+            "skips": 243
+          },
+          "t3": {
+            "added_writes": 1945,
+            "added_bg_skips": 868,
+            "surp_cand": 2828,
+            "held_free": 0.8060185185185186,
+            "held_cons": 0.8055555555555557
+          }
+        },
+        "Ablation-NoOnline": {
+          "slots": 1176,
+          "bg_skips_t1": 1,
+          "t1_skips": 0,
+          "t1_updates": 46,
+          "t1": {
+            "ident": {
+              "free": 0.9361111111111112,
+              "cons": 0.9402777777777778
+            },
+            "same": {
+              "free": 0.923611111111111,
+              "cons": 0.9166666666666666
+            },
+            "held": {
+              "free": 0.837037037037037,
+              "cons": 0.8393518518518519
+            }
+          },
+          "t1_nogate_held_free": 0.8407407407407407,
+          "t4": {
+            "loss_rise_rel": 0.0,
+            "top1_changed": 0.0,
+            "gate_open": 0.0,
+            "mean_kl": 0.0
+          },
+          "t2": {
+            "over_new": 0.8166666666666667,
+            "over_old": 0.05277777777777778,
+            "untouched_free": 0.8246913580246913,
+            "untouched_cons": 0.8351851851851851
+          },
+          "t2_noise": {
+            "over_new": 0.8777777777777778,
+            "distract_keep": 0.005555555555555556,
+            "distract_corrupt": 0.9166666666666667,
+            "untouched_free": 0.8191358024691358,
+            "updates": 160,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 1977,
+            "added_bg_skips": 845,
+            "surp_cand": 2828,
+            "held_free": 0.837037037037037,
+            "held_cons": 0.8393518518518519
+          }
+        },
+        "Ablation-NoBgFilter": {
+          "slots": 1191,
+          "bg_skips_t1": 0,
+          "t1_skips": 0,
+          "t1_updates": 32,
+          "t1": {
+            "ident": {
+              "free": 0.951388888888889,
+              "cons": 0.9486111111111111
+            },
+            "same": {
+              "free": 0.9458333333333333,
+              "cons": 0.9347222222222221
+            },
+            "held": {
+              "free": 0.875,
+              "cons": 0.8680555555555557
+            }
+          },
+          "t1_nogate_held_free": 0.8787037037037037,
+          "t4": {
+            "loss_rise_rel": 0.0,
+            "top1_changed": 0.0,
+            "gate_open": 0.0,
+            "mean_kl": 0.0
+          },
+          "t2": {
+            "over_new": 0.8444444444444444,
+            "over_old": 0.06944444444444445,
+            "untouched_free": 0.8591049382716051,
+            "untouched_cons": 0.856172839506173
+          },
+          "t2_noise": {
+            "over_new": 0.8777777777777778,
+            "distract_keep": 0.016666666666666666,
+            "distract_corrupt": 0.9166666666666667,
+            "untouched_free": 0.8546296296296295,
+            "updates": 133,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 2773,
+            "added_bg_skips": 0,
+            "surp_cand": 2828,
+            "held_free": 0.8675925925925926,
+            "held_cons": 0.8643518518518518
+          }
+        }
+      }
+    },
+    "3": {
+      "v1_geom": {
+        "static": {
+          "subj": {
+            "c_para": 0.8731100559234619,
+            "c_rel": 0.01123879011720419
+          },
+          "rel": {
+            "c_para": 0.6278000473976135,
+            "c_cross": 0.07053032517433167
+          }
+        },
+        "online": {
+          "subj": {
+            "c_para": 0.8731100559234619,
+            "c_rel": 0.01123879011720419
+          },
+          "rel": {
+            "c_para": 0.5809887051582336,
+            "c_cross": -0.06291285157203674
+          }
+        }
+      },
+      "arms": {
+        "Online-Delta": {
+          "slots": 1211,
+          "bg_skips_t1": 2,
+          "t1_skips": 0,
+          "t1_updates": 30,
+          "t1": {
+            "ident": {
+              "free": 0.9500000000000001,
+              "cons": 0.9569444444444444
+            },
+            "same": {
+              "free": 0.9444444444444445,
+              "cons": 0.9375
+            },
+            "held": {
+              "free": 0.8800925925925925,
+              "cons": 0.8638888888888889
+            }
+          },
+          "t1_nogate_held_free": 0.8828703703703704,
+          "t4": {
+            "loss_rise_rel": 0.0,
+            "top1_changed": 0.0,
+            "gate_open": 0.0,
+            "mean_kl": 0.0
+          },
+          "t2": {
+            "over_new": 0.8,
+            "over_old": 0.1361111111111111,
+            "untouched_free": 0.8660493827160494,
+            "untouched_cons": 0.8486111111111111
+          },
+          "t2_noise": {
+            "over_new": 0.8,
+            "distract_keep": 0.05,
+            "distract_corrupt": 0.8944444444444445,
+            "untouched_free": 0.8643518518518518,
+            "updates": 120,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 1967,
+            "added_bg_skips": 855,
+            "surp_cand": 2828,
+            "held_free": 0.8800925925925925,
+            "held_cons": 0.8643518518518518
+          }
+        },
+        "Online-PESP": {
+          "slots": 1163,
+          "bg_skips_t1": 2,
+          "t1_skips": 51,
+          "t1_updates": 27,
+          "t1": {
+            "ident": {
+              "free": 0.9055555555555556,
+              "cons": 0.9138888888888888
+            },
+            "same": {
+              "free": 0.8930555555555556,
+              "cons": 0.8902777777777778
+            },
+            "held": {
+              "free": 0.8328703703703703,
+              "cons": 0.8194444444444445
+            }
+          },
+          "t1_nogate_held_free": 0.8356481481481483,
+          "t4": {
+            "loss_rise_rel": 0.0,
+            "top1_changed": 0.0,
+            "gate_open": 0.0,
+            "mean_kl": 0.0
+          },
+          "t2": {
+            "over_new": 0.8222222222222222,
+            "over_old": 0.09722222222222222,
+            "untouched_free": 0.8186728395061729,
+            "untouched_cons": 0.8049382716049381
+          },
+          "t2_noise": {
+            "over_new": 0.5,
+            "distract_keep": 0.7555555555555555,
+            "distract_corrupt": 0.12777777777777777,
+            "untouched_free": 0.8280864197530864,
+            "updates": 33,
+            "skips": 234
+          },
+          "t3": {
+            "added_writes": 1954,
+            "added_bg_skips": 854,
+            "surp_cand": 2828,
+            "held_free": 0.8310185185185185,
+            "held_cons": 0.8189814814814814
+          }
+        },
+        "Ablation-NoOnline": {
+          "slots": 1175,
+          "bg_skips_t1": 1,
+          "t1_skips": 0,
+          "t1_updates": 67,
+          "t1": {
+            "ident": {
+              "free": 0.9041666666666667,
+              "cons": 0.9041666666666667
+            },
+            "same": {
+              "free": 0.8986111111111111,
+              "cons": 0.8861111111111111
+            },
+            "held": {
+              "free": 0.8486111111111111,
+              "cons": 0.8268518518518517
+            }
+          },
+          "t1_nogate_held_free": 0.850462962962963,
+          "t4": {
+            "loss_rise_rel": 0.0,
+            "top1_changed": 0.0,
+            "gate_open": 0.0,
+            "mean_kl": 0.0
+          },
+          "t2": {
+            "over_new": 0.836111111111111,
+            "over_old": 0.09722222222222222,
+            "untouched_free": 0.8229938271604939,
+            "untouched_cons": 0.7996913580246914
+          },
+          "t2_noise": {
+            "over_new": 0.8944444444444445,
+            "distract_keep": 0.011111111111111112,
+            "distract_corrupt": 0.9333333333333333,
+            "untouched_free": 0.8236111111111111,
+            "updates": 177,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 1997,
+            "added_bg_skips": 825,
+            "surp_cand": 2828,
+            "held_free": 0.8486111111111111,
+            "held_cons": 0.825925925925926
+          }
+        },
+        "Ablation-NoBgFilter": {
+          "slots": 1213,
+          "bg_skips_t1": 0,
+          "t1_skips": 0,
+          "t1_updates": 30,
+          "t1": {
+            "ident": {
+              "free": 0.9513888888888888,
+              "cons": 0.9597222222222223
+            },
+            "same": {
+              "free": 0.9458333333333333,
+              "cons": 0.9402777777777779
+            },
+            "held": {
+              "free": 0.8805555555555555,
+              "cons": 0.8652777777777777
+            }
+          },
+          "t1_nogate_held_free": 0.8833333333333334,
+          "t4": {
+            "loss_rise_rel": 1.445241213434733,
+            "top1_changed": 0.1463,
+            "gate_open": 0.1531,
+            "mean_kl": 3.00051279296875
+          },
+          "t2": {
+            "over_new": 0.8,
+            "over_old": 0.1361111111111111,
+            "untouched_free": 0.8666666666666667,
+            "untouched_cons": 0.8501543209876544
+          },
+          "t2_noise": {
+            "over_new": 0.8,
+            "distract_keep": 0.05,
+            "distract_corrupt": 0.8944444444444445,
+            "untouched_free": 0.8649691358024691,
+            "updates": 120,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 2760,
+            "added_bg_skips": 0,
+            "surp_cand": 2828,
+            "held_free": 0.8805555555555555,
+            "held_cons": 0.8652777777777777
+          }
+        }
+      }
+    },
+    "4": {
+      "v1_geom": {
+        "static": {
+          "subj": {
+            "c_para": 0.8959896564483643,
+            "c_rel": 0.014246492646634579
+          },
+          "rel": {
+            "c_para": 0.5376875400543213,
+            "c_cross": 0.11044574528932571
+          }
+        },
+        "online": {
+          "subj": {
+            "c_para": 0.8959896564483643,
+            "c_rel": 0.014246492646634579
+          },
+          "rel": {
+            "c_para": 0.4808591306209564,
+            "c_cross": 0.0012537081493064761
+          }
+        }
+      },
+      "arms": {
+        "Online-Delta": {
+          "slots": 1209,
+          "bg_skips_t1": 0,
+          "t1_skips": 0,
+          "t1_updates": 35,
+          "t1": {
+            "ident": {
+              "free": 0.9472222222222223,
+              "cons": 0.9555555555555556
+            },
+            "same": {
+              "free": 0.9361111111111112,
+              "cons": 0.9291666666666667
+            },
+            "held": {
+              "free": 0.8462962962962962,
+              "cons": 0.8388888888888889
+            }
+          },
+          "t1_nogate_held_free": 0.8518518518518517,
+          "t4": {
+            "loss_rise_rel": 0.0015975301050084507,
+            "top1_changed": 0.0001,
+            "gate_open": 0.0001,
+            "mean_kl": 0.004981749725341797
+          },
+          "t2": {
+            "over_new": 0.8444444444444444,
+            "over_old": 0.06944444444444445,
+            "untouched_free": 0.8320987654320988,
+            "untouched_cons": 0.8236111111111111
+          },
+          "t2_noise": {
+            "over_new": 0.8277777777777777,
+            "distract_keep": 0.09999999999999999,
+            "distract_corrupt": 0.8166666666666667,
+            "untouched_free": 0.8307098765432098,
+            "updates": 128,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 1977,
+            "added_bg_skips": 846,
+            "surp_cand": 2828,
+            "held_free": 0.8490740740740742,
+            "held_cons": 0.8435185185185184
+          }
+        },
+        "Online-PESP": {
+          "slots": 1162,
+          "bg_skips_t1": 0,
+          "t1_skips": 54,
+          "t1_updates": 28,
+          "t1": {
+            "ident": {
+              "free": 0.9083333333333333,
+              "cons": 0.9138888888888889
+            },
+            "same": {
+              "free": 0.8916666666666666,
+              "cons": 0.8875000000000001
+            },
+            "held": {
+              "free": 0.8125,
+              "cons": 0.8046296296296296
+            }
+          },
+          "t1_nogate_held_free": 0.8185185185185185,
+          "t4": {
+            "loss_rise_rel": 0.0015780371758650992,
+            "top1_changed": 0.0001,
+            "gate_open": 0.0001,
+            "mean_kl": 0.004935436248779297
+          },
+          "t2": {
+            "over_new": 0.8111111111111111,
+            "over_old": 0.06666666666666667,
+            "untouched_free": 0.8060185185185186,
+            "untouched_cons": 0.7942901234567902
+          },
+          "t2_noise": {
+            "over_new": 0.3888888888888889,
+            "distract_keep": 0.6777777777777778,
+            "distract_corrupt": 0.09999999999999999,
+            "untouched_free": 0.8183641975308641,
+            "updates": 37,
+            "skips": 236
+          },
+          "t3": {
+            "added_writes": 1973,
+            "added_bg_skips": 847,
+            "surp_cand": 2828,
+            "held_free": 0.8143518518518519,
+            "held_cons": 0.8078703703703703
+          }
+        },
+        "Ablation-NoOnline": {
+          "slots": 1168,
+          "bg_skips_t1": 0,
+          "t1_skips": 0,
+          "t1_updates": 76,
+          "t1": {
+            "ident": {
+              "free": 0.8972222222222223,
+              "cons": 0.8958333333333334
+            },
+            "same": {
+              "free": 0.8833333333333333,
+              "cons": 0.8652777777777777
+            },
+            "held": {
+              "free": 0.8115740740740741,
+              "cons": 0.799537037037037
+            }
+          },
+          "t1_nogate_held_free": 0.8175925925925925,
+          "t4": {
+            "loss_rise_rel": 0.0017931496513069582,
+            "top1_changed": 0.0001,
+            "gate_open": 0.0001,
+            "mean_kl": 0.005445983123779297
+          },
+          "t2": {
+            "over_new": 0.8472222222222223,
+            "over_old": 0.06388888888888888,
+            "untouched_free": 0.7868827160493828,
+            "untouched_cons": 0.7753086419753087
+          },
+          "t2_noise": {
+            "over_new": 0.8611111111111112,
+            "distract_keep": 0.05,
+            "distract_corrupt": 0.8500000000000001,
+            "untouched_free": 0.7885802469135802,
+            "updates": 188,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 2018,
+            "added_bg_skips": 804,
+            "surp_cand": 2828,
+            "held_free": 0.8106481481481481,
+            "held_cons": 0.7972222222222222
+          }
+        },
+        "Ablation-NoBgFilter": {
+          "slots": 1209,
+          "bg_skips_t1": 0,
+          "t1_skips": 0,
+          "t1_updates": 35,
+          "t1": {
+            "ident": {
+              "free": 0.9472222222222223,
+              "cons": 0.9555555555555556
+            },
+            "same": {
+              "free": 0.9361111111111112,
+              "cons": 0.9291666666666667
+            },
+            "held": {
+              "free": 0.8462962962962962,
+              "cons": 0.8388888888888889
+            }
+          },
+          "t1_nogate_held_free": 0.8518518518518517,
+          "t4": {
+            "loss_rise_rel": 0.0015975301050084507,
+            "top1_changed": 0.0001,
+            "gate_open": 0.0001,
+            "mean_kl": 0.004981749725341797
+          },
+          "t2": {
+            "over_new": 0.8444444444444444,
+            "over_old": 0.06944444444444445,
+            "untouched_free": 0.8320987654320988,
+            "untouched_cons": 0.8236111111111111
+          },
+          "t2_noise": {
+            "over_new": 0.8277777777777777,
+            "distract_keep": 0.09999999999999999,
+            "distract_corrupt": 0.8166666666666667,
+            "untouched_free": 0.8307098765432098,
+            "updates": 128,
+            "skips": 0
+          },
+          "t3": {
+            "added_writes": 2749,
+            "added_bg_skips": 0,
+            "surp_cand": 2828,
+            "held_free": 0.8513888888888889,
+            "held_cons": 0.8453703703703703
+          }
+        }
+      }
+    }
+  },
+  "secs": 255.93
+}

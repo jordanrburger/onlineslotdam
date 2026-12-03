@@ -1,0 +1,94 @@
+{
+  "model": "gemma3-270m",
+  "grid": "gemma270m",
+  "val_seed": 200,
+  "key_seeds": [
+    0
+  ],
+  "tau_surp": 4.0,
+  "chosen": {
+    "float": {
+      "read": {
+        "b": 0.08,
+        "thr_s0": 0.68,
+        "thr_bg": 0.66,
+        "alpha": 2938.5662621246515,
+        "ident": 0.9986111111111112,
+        "held_free": 0.9166666666666666,
+        "held_cons": 0.8972222222222223,
+        "bg_skips": 2,
+        "loss_rise_rel": 0.0,
+        "top1_changed": 0.0,
+        "gate_open": 0.0,
+        "mean_kl": 0.0
+      },
+      "match": {
+        "tau_s_m": 0.68,
+        "tau_r_m": 0.25,
+        "t1_ident": 0.9666666666666667,
+        "t1_held_free": 0.8833333333333333,
+        "t2_over_new": 0.7222222222222222,
+        "t2_over_old": 0.18333333333333335,
+        "t2_untouch": 0.8799382716049383,
+        "score": 1.0705246913580246
+      },
+      "spike_1shot": {
+        "beta_e": 0.5,
+        "theta_sp": 0.035,
+        "eta_sp": 0.049,
+        "over_new": 0.6916666666666667
+      },
+      "spike_guard": {
+        "beta_e": 0.9,
+        "theta_sp": 0.14,
+        "eta_sp": 0.14,
+        "over_new": 0.7777777777777778,
+        "distract_keep": 0.5444444444444444,
+        "coord_silence": 0.9577984865470852,
+        "score": 0.6611111111111111
+      }
+    },
+    "ternary": {
+      "read": {
+        "b": 0.1,
+        "thr_s0": 0.56,
+        "thr_bg": 0.52,
+        "alpha": 3673.207827655815,
+        "ident": 0.9986111111111112,
+        "held_free": 0.8768518518518519,
+        "held_cons": 0.837037037037037,
+        "bg_skips": 2,
+        "loss_rise_rel": 0.0,
+        "top1_changed": 0.0,
+        "gate_open": 0.0,
+        "mean_kl": 0.0
+      },
+      "match": {
+        "tau_s_m": 0.48,
+        "tau_r_m": 0.2,
+        "t1_ident": 0.9527777777777778,
+        "t1_held_free": 0.8300925925925927,
+        "t2_over_new": 0.7055555555555555,
+        "t2_over_old": 0.1638888888888889,
+        "t2_untouch": 0.829320987654321,
+        "score": 1.0382716049382714
+      },
+      "spike_1shot": {
+        "beta_e": 0.5,
+        "theta_sp": 0.035,
+        "eta_sp": 0.049,
+        "over_new": 0.6555555555555556
+      },
+      "spike_guard": {
+        "beta_e": 0.8,
+        "theta_sp": 0.11,
+        "eta_sp": 0.165,
+        "over_new": 0.7944444444444445,
+        "distract_keep": 0.5944444444444444,
+        "coord_silence": 0.9370974344978166,
+        "score": 0.6944444444444444
+      }
+    }
+  },
+  "secs": 632.69
+}

@@ -1,0 +1,94 @@
+{
+  "model": "gemma3-270m",
+  "grid": "gemma270m",
+  "val_seed": 200,
+  "key_seeds": [
+    0
+  ],
+  "tau_surp": 4.0,
+  "chosen": {
+    "float": {
+      "read": {
+        "b": 0.08,
+        "thr_s0": 0.68,
+        "thr_bg": 0.66,
+        "alpha": 2938.5662621246515,
+        "ident": 1.0,
+        "held_free": 0.888888888888889,
+        "held_cons": 0.7837962962962964,
+        "bg_skips": 0,
+        "loss_rise_rel": 0.0,
+        "top1_changed": 0.0,
+        "gate_open": 0.0,
+        "mean_kl": 0.0
+      },
+      "match": {
+        "tau_s_m": 0.68,
+        "tau_r_m": 0.25,
+        "t1_ident": 0.9763888888888889,
+        "t1_held_free": 0.8657407407407408,
+        "t2_over_new": 0.6916666666666667,
+        "t2_over_old": 0.20555555555555555,
+        "t2_untouch": 0.8594135802469136,
+        "score": 1.0185956790123458
+      },
+      "spike_1shot": {
+        "beta_e": 0.5,
+        "theta_sp": 0.035,
+        "eta_sp": 0.049,
+        "over_new": 0.6777777777777778
+      },
+      "spike_guard": {
+        "beta_e": 0.65,
+        "theta_sp": 0.11,
+        "eta_sp": 0.165,
+        "over_new": 0.7444444444444445,
+        "distract_keep": 0.4722222222222222,
+        "coord_silence": 0.9632366071428572,
+        "score": 0.6083333333333334
+      }
+    },
+    "ternary": {
+      "read": {
+        "b": 0.1,
+        "thr_s0": 0.52,
+        "thr_bg": 0.48000000000000004,
+        "alpha": 3673.207827655815,
+        "ident": 1.0,
+        "held_free": 0.8444444444444444,
+        "held_cons": 0.7268518518518517,
+        "bg_skips": 0,
+        "loss_rise_rel": 0.0,
+        "top1_changed": 0.0,
+        "gate_open": 0.0,
+        "mean_kl": 0.0
+      },
+      "match": {
+        "tau_s_m": 0.48,
+        "tau_r_m": 0.2,
+        "t1_ident": 0.9708333333333333,
+        "t1_held_free": 0.8203703703703703,
+        "t2_over_new": 0.6666666666666666,
+        "t2_over_old": 0.20277777777777778,
+        "t2_untouch": 0.8118827160493827,
+        "score": 0.9712191358024691
+      },
+      "spike_1shot": {
+        "beta_e": 0.5,
+        "theta_sp": 0.035,
+        "eta_sp": 0.049,
+        "over_new": 0.6472222222222223
+      },
+      "spike_guard": {
+        "beta_e": 0.8,
+        "theta_sp": 0.11,
+        "eta_sp": 0.165,
+        "over_new": 0.7388888888888889,
+        "distract_keep": 0.538888888888889,
+        "coord_silence": 0.9419622747747748,
+        "score": 0.638888888888889
+      }
+    }
+  },
+  "secs": 332.62
+}

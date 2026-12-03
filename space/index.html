@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OnlineSlotDAM Report</title>
+<meta name="description" content="Interactive technical report: a one-slot-per-fact plastic memory for frozen small language models, with ternary spiking keys.">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f7f6f3; --surface: #fcfcfb; --surface-2: #f0efeb; --border: #e2e0da;
+  --text: #0b0b0b; --text-2: #52514e; --text-3: #7a7873;
+  --grid: #e7e5df; --axis: #9b9890;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --base: #a8a59c; --base-strong: #6f6c64;
+  --accent: #2a78d6; --code-bg: #f0efeb;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --bg: #131312; --surface: #1a1a19; --surface-2: #232321; --border: #2f2f2c;
+    --text: #f0efec; --text-2: #c3c2b7; --text-3: #8f8d85;
+    --grid: #2b2b28; --axis: #6d6b64;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --base: #6a675f; --base-strong: #9b978d;
+    --accent: #5598e7; --code-bg: #232321;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #131312; --surface: #1a1a19; --surface-2: #232321; --border: #2f2f2c;
+  --text: #f0efec; --text-2: #c3c2b7; --text-3: #8f8d85;
+  --grid: #2b2b28; --axis: #6d6b64;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --base: #6a675f; --base-strong: #9b978d;
+  --accent: #5598e7; --code-bg: #232321;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 16px/1.55 ui-sans-serif, -apple-system, "Segoe UI", Inter, Helvetica, Arial, sans-serif; }
+main { max-width: 980px; margin: 0 auto; padding: 32px 16px 80px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+h2 { font-size: 21px; margin: 48px 0 6px; }
+h3 { font-size: 16px; margin: 22px 0 6px; }
+p { margin: 8px 0; color: var(--text-2); max-width: 72ch; }
+p strong, li strong { color: var(--text); }
+a { color: var(--accent); }
+.lede { font-size: 17px; color: var(--text-2); }
+.links { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 8px; }
+.links a { text-decoration: none; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  padding: 6px 12px; border-radius: 999px; font-size: 14px; }
+.links a:hover { border-color: var(--accent); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 22px 0 6px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.tile .k { font-size: 13px; color: var(--text-3); }
+.tile .v { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.tile .s { font-size: 13px; color: var(--text-2); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin: 14px 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; align-items: center; }
+.seg button { font: inherit; font-size: 14px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2);
+  padding: 5px 12px; cursor: pointer; }
+.seg button:first-child { border-radius: 8px 0 0 8px; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+.seg button + button { border-left: none; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--text-2); margin: 4px 0 8px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--text-2); font-size: 12px; font-family: inherit; }
+svg .val { fill: var(--text); font-size: 12px; font-variant-numeric: tabular-nums; }
+svg .muted { fill: var(--text-3); }
+.tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.12); display: none; max-width: 280px; }
+.tip b { font-weight: 600; }
+.tip .row { color: var(--text-2); font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--text-3); font-weight: 600; font-size: 12.5px; }
+.tablewrap { overflow-x: auto; }
+tr.memory td { font-weight: 600; }
+tr.pending td { color: var(--text-3); font-style: italic; }
+pre { background: var(--code-bg); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+ul { color: var(--text-2); padding-left: 20px; max-width: 72ch; }
+li { margin: 6px 0; }
+details { margin: 10px 0; }
+summary { cursor: pointer; color: var(--text-2); font-size: 14px; }
+.note { font-size: 13px; color: var(--text-3); }
+.theme { position: absolute; top: 16px; right: 16px; }
+.theme button { font: inherit; font-size: 13px; background: var(--surface); color: var(--text-2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+footer { margin-top: 56px; font-size: 13px; color: var(--text-3); }
+</style>
+</head>
+<body>
+<div class="theme"><button id="themeBtn" type="button" aria-label="Toggle colour theme">Theme</button></div>
+<main>
+  <h1>OnlineSlotDAM</h1>
+  <p class="lede">A frozen language model writes a fact in one forward pass, recalls it from a paraphrase it never saw,
+  accepts corrections, and stays unchanged on everything else. One memory slot per fact; an optional spiking
+  variant stores 70%-silent ternary keys and learns through per-coordinate integrate-and-fire error spikes.</p>
+  <div class="links">
+    <a href="demo">Live demo (CPU)</a>
+    <a href="https://github.com/jordanrburger/onlineslotdam">Code &amp; write-up on GitHub</a>
+    <a href="https://huggingface.co/jordanrburger/gemma3-270m-continual-memory">Gemma 3 270M checkpoint</a>
+    <a href="https://huggingface.co/jordanrburger/qwen2.5-1.5b-continual-memory">Qwen2.5-1.5B checkpoint</a>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <p class="note">Synthetic world: 240 invented people × 3 relations per seed, 5 fresh evaluation seeds, recall scored on the
+  first answer token as top-1 over the whole vocabulary, on three held-out question templates per fact.</p>
+
+  <h2>Recall across backbones</h2>
+  <p>The same recipe on three frozen models. Float memory, continuous keys with spiking updates, and the full
+  ternary-spike memory. Dots are the five evaluation seeds.</p>
+  <div class="card">
+    <div class="legend" id="legRecall"></div>
+    <div id="chartRecall"></div>
+    <details><summary>Table view</summary><div class="tablewrap" id="tblRecall"></div></details>
+  </div>
+  <p>On <strong>Qwen2.5-1.5B</strong> the ternary code slightly <em>beats</em> float keys: its float relation keys share a
+  positive direction across one person's relations (cross cosine +0.145) that keeping only the top coordinates removes
+  (−0.011). On <strong>Gemma 3 1B-IT</strong> there is no such bias to remove and the subject keys align paraphrases less well,
+  so ternarising costs 12 points — the boundary case. Spiking <em>updates</em> on continuous keys stay within 2.2 points of
+  the float memory everywhere.</p>
+
+  <h2>Against outside baselines</h2>
+  <p>Same worlds, same queries, same scoring. In-context prompting puts all 720 facts in the prompt; BM25 retrieves the top
+  statements with no name parser; the exact-name oracle retrieves every statement that contains the queried person's name.</p>
+  <div class="card">
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Backbone" id="segBase"></div>
+      <div class="seg" role="group" aria-label="Metric" id="segMetric"></div>
+    </div>
+    <div class="legend"><span><i style="background:var(--base)"></i>Outside baseline</span>
+      <span><i style="background:var(--s1)"></i>OnlineSlotDAM (float)</span><span><i style="background:var(--s3)"></i>OnlineSlotDAM (ternary spike)</span></div>
+    <div id="chartBase"></div>
+    <details><summary>Table view</summary><div class="tablewrap" id="tblBase"></div></details>
+  </div>
+  <p>The honest reading: on Gemma 3 270M the memory beats everything, including the oracle. On Qwen2.5-1.5B the exact-name
+  oracle wins static recall (77.4% vs 73.9%, and 95.9% vs 71.4% when scored among the candidates), but after a correction
+  its prompt holds the old and new statement side by side and new-answer recall drops to 41.8%, against 68.9% for the
+  memory, which also needs ~10 prompt tokens instead of ~84 and no name parser at all.</p>
+
+  <h2>Corrections without gullibility</h2>
+  <p>Half of 120 facts get a true correction three times; the other half get one fake statement. A delta rule takes the fake
+  statement too. Per-coordinate leaky integrate-and-fire error neurons let three consistent corrections through and let a
+  single distractor decay.</p>
+  <div class="card">
+    <div class="controls"><div class="seg" role="group" aria-label="Backbone" id="segNoise"></div></div>
+    <div class="legend"><span><i style="background:var(--s1)"></i>True correction recalled</span>
+      <span><i style="background:var(--s2)"></i>Original kept after a fake statement</span></div>
+    <div id="chartNoise"></div>
+  </div>
+
+  <h2>Neutral on everything else</h2>
+  <p>With the full memory attached, the model reads 20k tokens of unrelated prose; we measure KL to the unedited model.
+  Then it streams 16k more unrelated tokens with a surprise-gated write rule and is re-tested on every fact.</p>
+  <div class="card"><div class="tablewrap" id="tblNeutral"></div></div>
+  <p>The background-habituation filter is what makes this work: a new slot is refused when its subject key looks like
+  generic prose. Without it, recall is unchanged but KL on prose on Gemma 3 270M rises from 0.0011 to 1.41.</p>
+
+  <h2>How it works</h2>
+  <pre><code>prompt → frozen LM ─ residual at ~65% depth → KeyNet (3 small matrices) → subject key s
+                   └ residual after the last block (untrained, centred online) → relation key r
+read:   a_j = relu(s·Ks_j)³ · relu(r·Kr_j)     w = softmax(200·a)     y = Σ w_j V_j
+out:    h_last + α·y   only if  max_j s0·Ks0_j ≥ θ   (familiarity gate)
+write:  update the best slot with s·Ks_j ≥ τ_s and r·Kr_j ≥ τ_r, else allocate one
+        V = unit unembedding row of the answer;   refuse slots that look like generic prose</code></pre>
+  <ul>
+    <li><strong>Subject key.</strong> A causal attention pool trained once on nine relations the evaluation never uses.</li>
+    <li><strong>Relation key.</strong> The model's own last residual, centred by a running mean of what is stored, so two relations of
+      one person stop colliding (+4.3 points recall on Gemma 3 270M).</li>
+    <li><strong>Ternary-Spike.</strong> Keys and values keep their top 30% coordinates as ±1 (2 bits, 16× smaller). Each slot has one
+      Sigma-Delta LIF error neuron per residual coordinate; 92–96% of them stay silent on a given update.</li>
+    <li><strong>No leakage.</strong> Every threshold is calibrated on a tuning world with different relations (vehicle, drink, teacher),
+      then frozen before the evaluation worlds are generated.</li>
+  </ul>
+
+  <h2>Limits</h2>
+  <ul>
+    <li><strong>Synthetic and small.</strong> 720 templated facts per seed, mostly closed answer sets. Nothing here shows it works on natural text.</li>
+    <li><strong>First-token scoring.</strong> Multi-token answers are only checked in the constrained metric.</li>
+    <li><strong>Retrieval, not learning.</strong> The memory adds a stored answer direction when a stored subject and relation match. It does not compose or reason.</li>
+    <li><strong>Exact-name RAG beats it on static recall at 1.5B.</strong> The memory wins on corrections, prompt length and needing no parser.</li>
+    <li><strong>Scale.</strong> Recall falls from 86.7% (270M base) to 73.5% (1.5B instruct) and 69.5% (1B instruct); we cannot separate size from instruction tuning.</li>
+    <li><strong>Stale answers.</strong> 8–17% of overwritten facts still return the old answer.</li>
+  </ul>
+
+  <h2>Reproduce</h2>
+  <pre><code>pip install -r requirements.txt && pip install -e .
+onlineslotdam all --model gemma3-270m      # caches → 3 KeyNets → tune on seed 200 → eval seeds 0..4
+onlineslotdam baselines --model gemma3-270m
+onlineslotdam demo --release qwen25-1.5b --profile ternary_spike</code></pre>
+  <footer>MIT licence. Every number on this page is read from the result JSONs in the GitHub repository.</footer>
+</main>
+<div class="tip" id="tip" role="tooltip"></div>
+<script src="data.js"></script>
+<script>
+(function () {
+  const D = window.REPORT_DATA;
+  const MODELS = [["gemma3-270m", "Gemma 3 270M"], ["qwen25-1.5b", "Qwen2.5-1.5B-IT"], ["gemma3-1b", "Gemma 3 1B-IT"]];
+  const ARMS = [["Float-Delta", "Float memory", "--s1"], ["Spike-PESP", "Float keys + spike updates", "--s2"], ["Ternary-Spike", "Ternary-Spike", "--s3"]];
+  const pct = x => (x == null ? "—" : (100 * x).toFixed(1));
+  const arm = (m, a) => (D[m].arms || []).find(r => r.arm === a);
+  const css = v => `var(${v})`;
+  const tip = document.getElementById("tip");
+  function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block";
+    const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8); tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+  function hideTip() { tip.style.display = "none"; }
+  const NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent, text) { const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]); if (text != null) n.textContent = text; if (parent) parent.appendChild(n); return n; }
+  function bindTip(node, html) { node.addEventListener("mousemove", e => showTip(e, html)); node.addEventListener("mouseleave", hideTip);
+    node.setAttribute("tabindex", "0"); node.addEventListener("focus", () => { const r = node.getBoundingClientRect(); showTip({clientX: r.right, clientY: r.top}, html); });
+    node.addEventListener("blur", hideTip); }
+  function rbar(g, x, y, w, h, fill) { // vertical bar, rounded data end (top), square base
+    const r = Math.min(4, w / 2, h);
+    return el("path", {d: `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} Z`, fill}, g); }
+  function hbar(g, x, y, w, h, fill) { const r = Math.min(4, h / 2, w);
+    return el("path", {d: `M${x},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x} Z`, fill}, g); }
+
+  // ---------- tiles
+  const t = document.getElementById("tiles");
+  [["Gemma 3 270M", "gemma3-270m"], ["Qwen2.5-1.5B-IT", "qwen25-1.5b"], ["Gemma 3 1B-IT", "gemma3-1b"]].forEach(([name, m]) => {
+    const f = arm(m, "Float-Delta"), te = arm(m, "Ternary-Spike");
+    t.insertAdjacentHTML("beforeend", `<div class="tile"><div class="k">${name} · held-out recall</div>
+      <div class="v">${pct(f.held_free)}%</div><div class="s">float memory · ternary spike ${pct(te.held_free)}%</div></div>`);
+  });
+  t.insertAdjacentHTML("beforeend", `<div class="tile"><div class="k">KL on unrelated prose</div><div class="v">≤ 0.001</div>
+    <div class="s">mean over 20k tokens, every backbone and arm</div></div>`);
+
+  // ---------- recall chart
+  document.getElementById("legRecall").innerHTML = ARMS.map(a => `<span><i style="background:${css(a[2])}"></i>${a[1]}</span>`).join("");
+  const cw = id => Math.max(320, Math.min(948, document.getElementById(id).clientWidth || 900));
+  const narrow = W => W < 600;
+  const SHORT = {"Float-Delta": "Float", "Scalar-PESP": "Scalar", "Spike-PESP": "Spike", "Ternary-Spike": "Ternary", "FlyHash-Bin": "FlyHash",
+    "Gemma 3 270M": "270M", "Qwen2.5-1.5B-IT": "Qwen 1.5B", "Gemma 3 1B-IT": "Gemma 1B"};
+  const lab = (W, t) => (narrow(W) && SHORT[t]) || t;
+  function drawRecall() {
+    const W = cw("chartRecall"), H = 330, L = 44, R = 10, T = 14, B = 44, ih = H - T - B;
+    const svg = el("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Held-out recall by backbone and memory arm"});
+    const y = v => T + ih * (1 - v);
+    for (let v = 0; v <= 1.0001; v += 0.2) { el("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: css("--grid"), "stroke-width": 1}, svg);
+      el("text", {x: L - 8, y: y(v) + 4, "text-anchor": "end", class: "muted"}, svg, Math.round(v * 100) + "%"); }
+    const gw = (W - L - R) / MODELS.length, bw = Math.min(56, gw / 4.6), gap = 2;
+    MODELS.forEach(([m, name], gi) => {
+      const cx = L + gw * gi + gw / 2, x0 = cx - (ARMS.length * bw + (ARMS.length - 1) * gap) / 2;
+      el("text", {x: cx, y: H - B + 20, "text-anchor": "middle"}, svg, lab(W, name));
+      ARMS.forEach(([a, label, c], ai) => {
+        const r = arm(m, a); if (!r) return;
+        const x = x0 + ai * (bw + gap), g = el("g", {}, svg);
+        rbar(g, x, y(r.held_free), bw, y(0) - y(r.held_free), css(c));
+        r.held_free_per_seed.forEach((v, si) => el("circle", {cx: x + bw / 2 + (si - 2) * Math.min(5, bw / 6), cy: y(v), r: 3.2, fill: css("--surface"), stroke: css("--text"), "stroke-width": 1.2}, g));
+        const top = Math.max(r.held_free, ...r.held_free_per_seed);
+        if (!narrow(W)) el("text", {x: x + bw / 2, y: y(top) - 9, "text-anchor": "middle", class: "val"}, svg, pct(r.held_free));
+        el("rect", {x, y: T, width: bw, height: ih, fill: "transparent"}, g);
+        bindTip(g, `<b>${name} · ${label}</b><div class="row">held-out recall ${pct(r.held_free)}% (sd ${(100 * r.held_free_sd).toFixed(1)})</div>
+          <div class="row">seeds: ${r.held_free_per_seed.map(pct).join(", ")}</div><div class="row">constrained ${pct(r.held_cons)}% · statement ${pct(r.ident)}%</div>`);
+      });
+    });
+    el("line", {x1: L, x2: W - R, y1: y(0), y2: y(0), stroke: css("--axis"), "stroke-width": 1}, svg);
+    const box = document.getElementById("chartRecall"); box.innerHTML = ""; box.appendChild(svg);
+  }
+  drawRecall();
+  (function () {
+    let h = "<table><tr><th>Backbone</th><th style='text-align:left'>Arm</th><th>Held-out (free)</th><th>sd</th><th>Held-out (cons.)</th><th>Statement</th><th>Per seed</th></tr>";
+    MODELS.forEach(([m, name]) => (D[m].arms || []).forEach(r => { h += `<tr><td>${name}</td><td style="text-align:left">${r.arm}</td><td>${pct(r.held_free)}</td><td>${(100 * r.held_free_sd).toFixed(1)}</td><td>${pct(r.held_cons)}</td><td>${pct(r.ident)}</td><td>${r.held_free_per_seed.map(pct).join(" / ")}</td></tr>`; }));
+    document.getElementById("tblRecall").innerHTML = h + "</table>";
+  })();
+
+  // ---------- baselines chart
+  const BASE_MODELS = [["gemma3-270m", "Gemma 3 270M"], ["qwen25-1.5b", "Qwen2.5-1.5B-IT"]];
+  const METRICS = [["held_free", "Held-out recall"], ["held_cons", "Constrained"], ["t2_new", "After correction"]];
+  const LABEL = {"Base-ZeroShot": "Base model, no context", "In-Context (Clean Facts)": "In-context, 720 clean facts",
+    "In-Context (Full Stream)": "In-context, full stream", "RAG-BM25 (k=1)": "BM25 RAG, k=1", "RAG-BM25 (k=3)": "BM25 RAG, k=3",
+    "RAG-ExactName": "Exact-name RAG (oracle)"};
+  let bm = "gemma3-270m", met = "held_free";
+  function seg(id, opts, get, set) { const box = document.getElementById(id); box.innerHTML = "";
+    opts.forEach(([k, lab]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = lab;
+      b.setAttribute("aria-pressed", String(get() === k)); b.onclick = () => { set(k); [...box.children].forEach(c => c.setAttribute("aria-pressed", String(c === b))); }; box.appendChild(b); }); }
+  function baseRows(m) {
+    const rows = D[m].baselines.filter(r => r.arm !== "RAG-BM25-Gated (k=3)").map(r => ({label: LABEL[r.arm] || r.arm, kind: "base", r,
+      held_free: r.held_free, held_cons: r.held_cons, t2_new: r.t2_new, tokens: r.prompt_tokens, kl: r.t4_kl}));
+    rows.push({label: "Embedding RAG", kind: "pending"});
+    [["Float-Delta", "OnlineSlotDAM, float", "--s1"], ["Ternary-Spike", "OnlineSlotDAM, ternary spike", "--s3"]].forEach(([a, lab, c]) => {
+      const r = arm(m, a); rows.push({label: lab, kind: "mem", color: c, held_free: r.held_free, held_cons: r.held_cons, t2_new: r.t2_new, tokens: 10, kl: r.t4_kl_mean}); });
+    return rows;
+  }
+  function drawBase() {
+    const rows = baseRows(bm), W = cw("chartBase"), rowH = 30, L = narrow(W) ? 128 : 220, R = 60, T = 6, H = T + rows.length * rowH + 26, iw = W - L - R;
+    const svg = el("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Baselines versus OnlineSlotDAM"});
+    const x = v => L + iw * v;
+    for (let v = 0; v <= 1.0001; v += narrow(W) ? 0.5 : 0.2) { el("line", {x1: x(v), x2: x(v), y1: T, y2: H - 22, stroke: css("--grid")}, svg);
+      el("text", {x: x(v), y: H - 6, "text-anchor": "middle", class: "muted"}, svg, Math.round(v * 100) + "%"); }
+    rows.forEach((r, i) => {
+      const yy = T + i * rowH, g = el("g", {}, svg);
+      el("text", {x: L - 10, y: yy + rowH / 2 + 4, "text-anchor": "end", class: r.kind === "mem" ? "val" : (r.kind === "pending" ? "muted" : "")}, g, narrow(W) ? r.label.replace("OnlineSlotDAM, ", "Memory, ").replace("In-context, ", "In-ctx, ").replace(" (oracle)", "") : r.label);
+      if (r.kind === "pending") { el("text", {x: L + 6, y: yy + rowH / 2 + 4, class: "muted"}, g, narrow(W) ? "in progress" : "replication in progress");
+        bindTip(g, "<b>Embedding RAG</b><div class='row'>A dense-retrieval baseline is being replicated on the same worlds; it will be added here.</div>"); return; }
+      const v = r[met];
+      if (v == null) { el("text", {x: L + 6, y: yy + rowH / 2 + 4, class: "muted"}, g, "not measured"); return; }
+      hbar(g, L, yy + 6, Math.max(1, iw * v), rowH - 12, r.kind === "mem" ? css(r.color) : css("--base"));
+      el("text", {x: x(v) + 6, y: yy + rowH / 2 + 4, class: "val"}, g, pct(v));
+      el("rect", {x: 0, y: yy, width: W, height: rowH, fill: "transparent"}, g);
+      bindTip(g, `<b>${r.label}</b><div class="row">held-out ${pct(r.held_free)}% · constrained ${pct(r.held_cons)}%</div>
+        <div class="row">after correction ${pct(r.t2_new)}%</div><div class="row">prompt tokens ${r.tokens == null ? "—" : Math.round(r.tokens).toLocaleString()} · prose KL ${r.kl == null ? "—" : r.kl.toFixed(5)}</div>`);
+    });
+    const box = document.getElementById("chartBase"); box.innerHTML = ""; box.appendChild(svg);
+    let h = "<table><tr><th>Method</th><th>Held-out (free)</th><th>Constrained</th><th>After correction</th><th>Prose KL</th><th>Prompt tokens</th></tr>";
+    rows.forEach(r => { h += r.kind === "pending" ? `<tr class="pending"><td>${r.label}</td><td colspan="5" style="text-align:left">replication in progress</td></tr>`
+      : `<tr class="${r.kind === "mem" ? "memory" : ""}"><td>${r.label}</td><td>${pct(r.held_free)}</td><td>${pct(r.held_cons)}</td><td>${pct(r.t2_new)}</td><td>${r.kl == null ? "—" : r.kl.toFixed(5)}</td><td>${r.tokens == null ? "—" : Math.round(r.tokens).toLocaleString()}</td></tr>`; });
+    document.getElementById("tblBase").innerHTML = h + "</table>";
+  }
+  seg("segBase", BASE_MODELS, () => bm, k => { bm = k; drawBase(); });
+  seg("segMetric", METRICS, () => met, k => { met = k; drawBase(); });
+  drawBase();
+
+  // ---------- noise chart
+  let nm = "gemma3-270m";
+  function drawNoise() {
+    const rows = (D[nm].arms || []).filter(r => r.arm !== "Ablation-NoBgFilter");
+    const W = cw("chartNoise"), H = 300, L = 44, R = 10, T = 14, B = 52, ih = H - T - B, y = v => T + ih * (1 - v);
+    const svg = el("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Correction versus distractor resistance"});
+    for (let v = 0; v <= 1.0001; v += 0.2) { el("line", {x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: css("--grid")}, svg);
+      el("text", {x: L - 8, y: y(v) + 4, "text-anchor": "end", class: "muted"}, svg, Math.round(v * 100) + "%"); }
+    const gw = (W - L - R) / rows.length, bw = Math.min(48, gw / 3.2);
+    rows.forEach((r, i) => {
+      const cx = L + gw * i + gw / 2, g = el("g", {}, svg);
+      [[r.noise_new, "--s1"], [r.noise_keep, "--s2"]].forEach(([v, c], k) => { const x = cx - bw - 1 + k * (bw + 2);
+        rbar(g, x, y(v), bw, y(0) - y(v), css(c)); if (!narrow(W)) el("text", {x: x + bw / 2, y: y(v) - 6, "text-anchor": "middle", class: "val"}, svg, pct(v)); });
+      el("text", {x: cx, y: H - B + 20, "text-anchor": "middle"}, svg, lab(W, r.arm));
+      el("text", {x: cx, y: H - B + 36, "text-anchor": "middle", class: "muted"}, svg, r.silence > 0 ? (narrow(W) ? `${pct(r.silence)}%` : `${pct(r.silence)}% silent`) : (narrow(W) ? "dense" : "dense update"));
+      el("rect", {x: cx - gw / 2, y: T, width: gw, height: ih, fill: "transparent"}, g);
+      bindTip(g, `<b>${r.arm}</b><div class="row">true correction recalled ${pct(r.noise_new)}%</div><div class="row">original kept after fake ${pct(r.noise_keep)}%</div>
+        <div class="row">fake answer adopted ${pct(r.noise_corrupt)}%</div><div class="row">coordinate silence ${pct(r.silence)}%</div>`);
+    });
+    el("line", {x1: L, x2: W - R, y1: y(0), y2: y(0), stroke: css("--axis")}, svg);
+    const box = document.getElementById("chartNoise"); box.innerHTML = ""; box.appendChild(svg);
+  }
+  seg("segNoise", MODELS, () => nm, k => { nm = k; drawNoise(); });
+  drawNoise();
+  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { drawRecall(); drawBase(); drawNoise(); }, 150); });
+
+  // ---------- neutrality table
+  let h = "<table><tr><th>Backbone</th><th style='text-align:left'>Arm</th><th>Prose KL mean</th><th>Prose KL max (seed)</th><th>Retention after 16k tokens</th><th>Prose writes refused</th></tr>";
+  MODELS.forEach(([m, name]) => (D[m].arms || []).filter(r => r.arm !== "Ablation-NoBgFilter").forEach(r => {
+    h += `<tr><td>${name}</td><td style="text-align:left">${r.arm}</td><td>${r.t4_kl_mean.toFixed(5)}</td><td>${r.t4_kl_max.toFixed(5)}</td><td>${pct(r.t3_ret)}%</td><td>${Math.round(r.t3_bg_refused)}</td></tr>`; }));
+  document.getElementById("tblNeutral").innerHTML = h + "</table>";
+
+  // ---------- theme toggle
+  const btn = document.getElementById("themeBtn");
+  btn.onclick = () => { const cur = document.documentElement.getAttribute("data-theme") ||
+      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", cur === "dark" ? "light" : "dark"); };
+})();
+</script>
+</body>
+</html>

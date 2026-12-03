@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "onlineslotdam"
+version = "0.1.0"
+description = "One-slot-per-fact plastic memory for frozen language models, with ternary spike keys"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "torch>=2.7",
+    "transformers>=5.0",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pyarrow>=15",
+    "safetensors>=0.4",
+    "huggingface_hub>=0.33",
+]
+
+[project.scripts]
+onlineslotdam = "onlineslotdam.cli:main"
+
+[tool.setuptools]
+packages = ["onlineslotdam"]
