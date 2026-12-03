@@ -1,4 +1,6 @@
-"""OnlineSlotDAM report Space: the static report at /, a live CPU demo at /demo.
+"""Local live demo: the static report at /, an interactive CPU demo at /demo.
+
+    pip install -r demo/requirements.txt gradio==6.33.0 && python demo/app.py   # open http://localhost:7860/demo
 
 The demo attaches the released Qwen2.5-1.5B-Instruct checkpoint (ungated, runs on free CPU in
 float32) to the frozen model. Each browser session gets its own empty memory.
@@ -17,7 +19,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from onlineslotdam.inference import SlotMemory
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "space")   # the report files
 BASE = "Qwen/Qwen2.5-1.5B-Instruct"
 REVISION = "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
 CKPT = "jordanrburger/qwen2.5-1.5b-continual-memory"

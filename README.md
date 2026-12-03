@@ -12,7 +12,7 @@ write-up:
 | --- | --- |
 | Gemma 3 270M checkpoint | [jordanrburger/gemma3-270m-continual-memory](https://huggingface.co/jordanrburger/gemma3-270m-continual-memory) |
 | Qwen2.5-1.5B-Instruct checkpoint | [jordanrburger/qwen2.5-1.5b-continual-memory](https://huggingface.co/jordanrburger/qwen2.5-1.5b-continual-memory) |
-| Interactive report and live CPU demo | [huggingface.co/spaces/jordanrburger/onlineslotdam-report](https://huggingface.co/spaces/jordanrburger/onlineslotdam-report) |
+| Interactive report | [huggingface.co/spaces/jordanrburger/onlineslotdam-report](https://huggingface.co/spaces/jordanrburger/onlineslotdam-report) |
 | Technical write-up | [docs/technical-report.md](docs/technical-report.md) |
 
 **Headline (synthetic fact world, 5 fresh evaluation seeds, first answer token, top-1 over the whole vocabulary):**
@@ -239,6 +239,10 @@ onlineslotdam demo --release gemma3-270m --profile ternary_spike
 onlineslotdam demo --release qwen25-1.5b --profile float_delta
 ```
 
+A browser demo (write a fact, ask with a paraphrase, watch the read gate) runs on CPU with the
+ungated Qwen2.5-1.5B checkpoint: `pip install -r demo/requirements.txt gradio==6.33.0`, then
+`python demo/app.py` and open <http://localhost:7860/demo>.
+
 ```python
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from onlineslotdam.inference import SlotMemory
@@ -285,7 +289,8 @@ onlineslotdam/
   report.py     tables from result JSONs
 results/        the result JSONs behind every table above
 docs/           technical write-up
-space/          the Hugging Face Space: static report (index.html) and Gradio demo (app.py)
+space/          the Hugging Face Space (static report: index.html + data.js)
+demo/           local live demo (Gradio): the report at / and write/ask at /demo
 ```
 
 ## Citation

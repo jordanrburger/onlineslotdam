@@ -4,4 +4,4 @@ transformers==5.24.0
 safetensors==0.8.0
 fastapi
 uvicorn
-onlineslotdam @ git+https://github.com/jordanrburger/onlineslotdam@{{REPO_SHA}}
+onlineslotdam @ git+https://github.com/jordanrburger/onlineslotdam@3c3e765bda98ae2d92e3ca50555a4916ad8a9200

@@ -3,10 +3,8 @@ title: OnlineSlotDAM Report
 emoji: 🧠
 colorFrom: blue
 colorTo: green
-sdk: gradio
-sdk_version: 6.33.0
-python_version: "3.12"
-app_file: app.py
+sdk: static
+app_file: index.html
 pinned: false
 license: mit
 short_description: Write-once fact memory for frozen small LMs, with spikes
@@ -21,6 +19,7 @@ datasets:
 ---
 
 Interactive technical report for OnlineSlotDAM, a one-slot-per-fact plastic memory attached to a
-frozen language model. The report is served at `/`; a live CPU demo with the released
-Qwen2.5-1.5B-Instruct checkpoint is at `/demo`. Every number in the report is read from the
-result JSONs in the code repository: https://github.com/jordanrburger/onlineslotdam
+frozen language model. Every number in the report is read from the result JSONs in the code
+repository: https://github.com/jordanrburger/onlineslotdam
+
+A live demo (write a fact, ask with a paraphrase) runs locally from `demo/app.py` in that repository.
