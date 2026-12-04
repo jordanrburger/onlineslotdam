@@ -16,16 +16,29 @@ neurons. On a synthetic world of 720 facts per seed, the memory recalls 86.7% of
 held-out paraphrases on Gemma 3 270M (82.2% ternary), 73.5% on Qwen2.5-1.5B-Instruct (73.9%
 ternary) and 69.5% on Gemma 3 1B-IT (57.3% ternary), keeps ≥ 97.9% of that after 16k tokens of
 unrelated stream, and changes next-token predictions on unrelated prose by a mean KL of at most
-0.001 (a prose set on which its gate almost never opens; see Limitations). Writes are supervised:
+0.001 before any prose is streamed in. After the 16k-token prose stream the same prose shows KL
+0.11–0.57, and the gate opens on up to 18% of its tokens (see Limitations). Writes are supervised:
 each statement is written together with its answer token and position. In a pre-registered
 comparison with outside baselines on the same worlds, how recall is scored decides the ranking.
 Scored on the free first token, the memory beats every prompt-based method on Gemma 3 270M,
 including an exact-name retrieval oracle (+27.7 points over gated BM25). Scored among the answer
-candidates (constrained), its lead over gated BM25 shrinks to +7.9 and the oracle beats it. On
+candidates (constrained), its lead over gated BM25 shrinks to +7.9, which is not significant,
+and the oracle beats it. On
 Qwen2.5-1.5B, gated BM25 ties it on free recall and beats it by 16–20 points on constrained
-recall. The memory's consistent advantage is corrections: after one overwrite the float memory
-gives the new answer 19 (Qwen2.5) and 28 (Gemma 3 270M) points more often than the best retrieval
-arm, the exact-name oracle, though against retrieval with no recency rule.
+recall. After one overwrite the float memory gives the new answer 19 (Qwen2.5) and 28 (Gemma 3
+270M) points more often than the best of these retrieval arms, none of which drops stale facts.
+All of these recall figures are first-token scores. A second pre-registered study on Qwen2.5-1.5B
+scores generated text on worlds of 1,002 and 5,001 facts. There, embedding retrieval that keeps
+only the latest statement per subject and relation beats the memory on corrections by 6.5 and 5.9
+points; the memory beats a plain "most recent wins" instruction by 23–41 points. It also exposes a
+limitation: the memory gets the first token of multi-token answers right 76–85% of the time, but
+the whole generated answer only 16–18%. Pre-registered follow-up checks find three more weak
+points:
+* against newest-first retrieval, the correction edge survives on Gemma 3 270M but not on
+  Qwen2.5-1.5B;
+* the read gate opens on 97–99% of questions about a stored person's unstored relations, and then
+  often injects a stored answer;
+* the noise guard works by counting repeats, not by judging content.
 
 ## 1. Problem
 
@@ -108,7 +121,9 @@ template. T2-noise presents 60 of those updates three times and gives the other 
 distractor. T3 streams 16k unrelated tokens, writing any token whose loss with the memory
 attached exceeds a surprise threshold, then repeats T1. T4 measures KL to the unedited model
 over 20k unrelated tokens. Scoring is the first answer token, either over the whole vocabulary
-(free) or among the candidates (constrained).
+(free) or among the candidates (constrained; for multi-token names, every token top-1 under
+teacher forcing). No number in Section 4 before "Generated text and latest-value dedup" scores
+generated text.
 
 ## 4. Results
 
@@ -120,7 +135,7 @@ Means over seeds 0–4; see the README for the full tables and `results/` for pe
 | Scalar-PESP (non-spiking control) held-out recall | 82.1 | not run | not run |
 | Spike-PESP held-out recall | 82.2 | 69.5 | 67.3 |
 | Ternary-Spike held-out recall, free / constrained | 82.2 / 81.1 | 73.9 / 71.4 | 57.3 / 57.2 |
-| Scalar-PESP T2-noise new / keep | 74.3 / 73.2 | not run | not run |
+| Scalar-PESP T2-noise new / keep | 74.3 / 73.2 | 69 / 58 (follow-up) | 54 / 52 (follow-up) |
 | Spike-PESP T2-noise new / keep | 73.4 / 73.9 | 65.0 / 57.7 | 58.4 / 52.3 |
 | Ternary-Spike T2-noise new / keep | 74.0 / 71.1 | 75.3 / 68.0 | 54.7 / 43.1 |
 | Float-Delta T2-noise keep (no guard) | 3.7 | 5.7 | 6.6 |
@@ -140,15 +155,17 @@ The first two ablations come from an earlier run on the same model and seeds
   measured before the T3 prose stream, the gate opens on none of the T4 prose tokens with or
   without the filter, and the ablation shows no difference (Qwen2.5 and Gemma 3 1B tables). On the
   16k-token stream the filter refuses about 470–720 prose writes per seed, but about 1,500–2,350
-  prose writes are still accepted, and we do not measure T4 after them.
+  prose writes are still accepted. Measured after the stream, T4 KL rises to 0.57 (Float) and 0.14
+  (Ternary) on Gemma 3 270M and to 0.37 and 0.11 on Qwen2.5-1.5B. Without the filter it reaches
+  16.4 and 0.76. The filter limits the damage but does not prevent it.
 * *Guarded updates:* with a delta rule a single fake statement overwrites the fact (3.7% kept);
   with per-coordinate spikes in guard mode 73.9% are kept while 73.4% of true three-shot
   updates still land, at 96.2% coordinate silence. The non-spiking Scalar-PESP control does as
-  well (73.2% kept, 74.3% of updates land), so the robustness comes from leaky integration of
-  the error, not from spiking. The comparison is also partly guard vs no guard: the delta rule has
-  no guarded path, true updates repeat the identical statement three times while a distractor
-  appears once (so the guard can act as a repeat count), and the distractor is written in a
-  held-out query template rather than a statement template.
+  well (73.2% kept, 74.3% of updates land). A delta rule given the same guarded path does as well
+  as Spike-PESP on both Gemma models. It trails by 10.7 points on Qwen2.5-1.5B. Scalar-PESP and
+  Spike-PESP do not differ on any model. The guard works by counting repeats: one true restatement
+  lands 1–10% of updates and three land 54–75%. Three repeats of a distractor corrupt 57–81% of
+  facts. Writing the distractor as a statement changes nothing.
 * *Key codes:* ternary keys (16× smaller) cost 4.5 points on Gemma 3 270M; strictly binary
   FlyHash winner-take-all codes (64 of 1,024 active) cost 25.9 points.
 
@@ -186,17 +203,65 @@ constrained scoring isolates better. Under constrained scoring the ranking chang
 | BM25 top-3 | 79.3 | 90.0 |
 | Exact-name oracle | 86.7 | 97.0 |
 
-On Gemma 3 270M the memory's lead over gated BM25 drops to +7.9 and the oracle beats it; on
-Qwen2.5-1.5B retrieval wins by 16–20 points. Both metrics are reported for every arm in the README.
+On Gemma 3 270M the memory's lead over gated BM25 drops to +7.9, which is not significant (Holm
+p = 0.48), and the oracle beats it. On Qwen2.5-1.5B retrieval wins by 16–20 points (Holm p = 0.016
+float, 0.024 ternary). Both metrics are reported for every arm in the README.
 
 **Corrections.** After one correction, retrieval shows the old and new statements together. New
 answer recall: float memory 78.6 vs gated BM25 41.3 and exact-name oracle 50.4 on Gemma 3 270M
 (+37.3, +28.2); 68.9 vs 37.6 and 49.9 on Qwen2.5-1.5B (+31.3, +19.0; Ternary-Spike 62.2, +12.3
-over the oracle). This is the memory's consistent advantage, but the retrieval arms keep every
-version of a fact with no newest-first or per-name dedupe rule, which is the fairer comparison
-and is not yet run. Dense retrieval from the frozen model's own hidden states fails (25%); a
-sentence-encoder retrieval baseline is being run separately. One caveat favours the memory: its
-writes are told where the answer sits in each statement, which the retrieval arms never are.
+over the oracle). These retrieval arms keep every version of a fact with no newest-first or
+dedup rule.
+
+A follow-up (`results/f7/`) adds newest-first rules on the same worlds, scored on first token
+and on generated text. With a newest-first rule the edge shrinks:
+* *Rules without labels:* on Gemma 3 270M the memory still beats all four of them by 16–43 points
+  (Holm p < 0.05 under both scorings). Two of them keep only the newest statement that names the
+  person; two order everything oldest to newest under a "prefer the latest" instruction.
+* *Qwen2.5-1.5B:* the memory ties exact-name newest-statement retrieval (−4.0, p = 0.81).
+* *Per-(person, relation) supersede oracle:* against the exact-name version, the memory is +6.7 on
+  Gemma 3 270M and −7.3 on Qwen2.5-1.5B (neither significant).
+* *Keeping only the newest statement per name:* this discards most other facts about the person;
+  untouched-fact recall falls to 16.5–24.2%.
+* *A "prefer the latest" instruction* does not help either model.
+
+Dense retrieval from the frozen model's own hidden states
+fails (25%). One caveat favours the memory: its writes are told where the answer sits in each
+statement, which the retrieval arms never are.
+
+**Generated text and latest-value dedup.** A second pre-registered study (`results/f4d/`) asks
+whether the correction edge survives the common production default:
+* *Worlds:* the same generator at 1,002 and 5,001 facts, with 25% of people corrected.
+* *Model and seeds:* Qwen2.5-1.5B-Instruct only; tuned on seed 200 at 1k, scored on seeds 0–4.
+* *Questions:* held-out templates, plus hard paraphrases that share no content word with any
+  template of the relation.
+* *Retrieval:* a bge-base sentence encoder, top sentence prepended.
+* *Scoring:* exact match of the generated text for every arm.
+
+The primary comparison arm keeps only the newest statement per (subject, relation), using the
+generator's labels, behind a damage gate tuned as above. The verdict is a loss at both scales.
+Generated-text exact match, 5-seed means:
+
+| | 1k held | 1k hard | 1k T2 new / old | 5k held | 5k hard | 5k T2 new / old |
+| --- | ---: | ---: | :---: | ---: | ---: | :---: |
+| Embedding + latest-value dedup, gated | 74.7 | 31.1 | 74.4 / 0.1 | 68.6 | 46.4 | 68.7 / 0.5 |
+| Embedding + latest-value dedup, ungated | 77.6 | 57.2 | 74.4 / 0.1 | 70.0 | 56.1 | 68.7 / 0.5 |
+| Embedding + "most recent wins" instruction, gated | 51.4 | 20.6 | 26.5 / 29.0 | 59.9 | 28.7 | 39.9 / 35.4 |
+| Memory (Float-Delta) | 49.8 | 43.5 | 67.9 / 9.2 | 47.3 | 44.5 | 62.8 / 10.3 |
+
+On corrections the dedup arm leads by 6.5 and 5.9 points; the memory trails in 9 of 10 seeds. The memory's +12.4-point lead on hard paraphrases at 1k comes from the gate, which blocks
+many low-overlap questions. Against the ungated retriever the memory is 13.6 points behind, and at
+5k the gated difference is −1.9. Against the "most recent wins" instruction (secondary contrast)
+the memory wins by 41.3 / 22.9 points on corrections and 22.9 / 15.8 on hard paraphrases. The
+memory adds no prompt tokens and measures zero KL without a gate on prose read before any prose
+is streamed in (after a prose stream it does not; see Limitations); the dedup arm adds about 13
+tokens, and the gates tuned at 1k exceed the damage budget at 5k (KL 0.0128).
+
+Most of the memory's 21–25-point deficit on plain recall is one failure. On invented dogs' names
+at 1k it reaches 85% first-token but 17% generated-text recall, because the read adds the answer
+direction at every decoded position and repeats or garbles later tokens. An exploratory variant
+that reads only at the first position gains about 2 points on corrections but drops whole-name
+recall to 0%, as the model invents the rest. Decoding multi-token values is unsolved here.
 
 **Cost.** A query costs one forward pass over the question plus one read over 720 slots (about
 0.2 ms), with no added prompt tokens; retrieval adds about 36 tokens per question for top-3. At
@@ -250,7 +315,7 @@ Gavery, 2026, alphaXiv: https://www.alphaxiv.org/abs/2608.ordo-m-sparse-memory-f
 grafts trainable per-entity value slots, addressed by entity name, onto a frozen Qwen3-8B with a
 positional gate, and reports overwriting 50 of 500 facts with no change to the other 450; its
 slots are trained by gradient and its implementation is not released. All three report stronger
-locality than our T4 test shows, and Ordo-M's overwrites leave no stale answers where ours leave
+locality than ours, which fails on questions about a stored person's unstored relations, and Ordo-M's overwrites leave no stale answers where ours leave
 8–17%.
 
 **What this report adds.** Not the mechanism: one slot per fact (GRACE), the Hopfield-style read
@@ -268,27 +333,42 @@ and our synthetic world cannot be scored on theirs.
   answer sets (eight single-token choices for city and job), one sentence per fact. The memory is
   a learned lookup keyed on the model's own states; it does not compose or reason over stored
   facts.
-* **Scoring decides the comparison.** First-token free scoring favours the memory; under
-  constrained scoring, retrieval wins at 1.5B and the oracle wins at 270M (Section 4).
-* **Neutrality is tested where the gate stays shut.** T4's prose opens the gate on 0.0% of tokens
-  (0.04–0.08% on Gemma 3 1B), so the low KL shows the gate stays closed on unrelated text, not
-  that an open gate is harmless. T4 is measured before the T3 stream adds its prose writes, and
-  there is no locality test with a stored subject and an unstored relation, or prose that
-  mentions a stored person. Because the read renormalises over every matching slot, an open gate
-  injects a full-strength value whenever any slot matches. The 270M evaluation lands at KL 0.0010,
-  above the 0.0005 calibration bar.
+* **Scoring decides the comparison.** First-token free scoring favours the memory. Under
+  constrained scoring, retrieval wins at 1.5B, the oracle wins at 270M, and the memory's +7.9
+  over gated BM25 at 270M is not significant (Section 4).
+* **Neutrality and locality fail when the gate opens.** The gate keys on the subject alone.
+  * *Unstored relations:* asked about a stored person's unstored relation, the gate opens on
+    97–99% of queries. Gemma 3 270M then answers with one of that person's stored values 93% of
+    the time (Qwen2.5-1.5B 32% for closed relations, 75% for name relations).
+  * *Prose that mentions a stored person:* 12–16% of the next eight-token continuations contain a
+    stored answer, against ≤ 0.2% for an invented name.
+  * *After the T3 stream:* unrelated prose shows KL 0.11–0.57.
+  * *Why:* the read renormalises over every matching slot, so an open gate injects a
+    full-strength value. The low T4 KL holds only before any prose is streamed in, where the gate
+    stays shut. The 270M evaluation lands at KL 0.0010, above the 0.0005 calibration bar.
+  * *Results:* `results/f7/`.
 * **Writes are supervised.** Each fact is written with its answer token and position; only prose
   goes through the unsupervised surprise-gated path, and the noise guard is a caller-enabled mode
   with its own parameters.
-* **Spiking adds little on its own.** Scalar-PESP matches Spike-PESP on Gemma 3 270M (and was not
-  run on the larger models); ternary codes cost 4.5 points on Gemma 3 270M and 12.2 on Gemma 3 1B.
+* **Spiking adds nothing measurable.** Scalar-PESP matches Spike-PESP on all three models. A
+  guarded delta rule matches it on both Gemma models. Ternary codes cost 4.5 points on Gemma 3
+  270M and 12.2 on Gemma 3 1B.
+* **The noise guard counts repeats.** It accepts whichever statement is repeated more, true or
+  false.
+* **Corrections.** The correction edge over newest-first retrieval holds on Gemma 3 270M but not
+  on Qwen2.5-1.5B.
 * **Scale and KeyNet.** Recall drops with scale and instruction tuning in our three backbones, and
   we cannot separate the two. The Gemma 3 270M numbers use an earlier KeyNet recipe; the packaged
   recipe gives 4–5 points less on that model.
-* **Overwrites leave stale answers** for 8–17% of facts.
-* **Capacity.** We have not tested more than ~1,200 slots; the implementation is capped at 8,192
-  slots and raises an error beyond that. Multi-token answers beyond first-token scoring and
-  natural-language streams are untested.
+* **Multi-token answers do not decode.** First-token recall of invented names is 76–85%, but
+  generated-text recall is 16–18%; reading only at the first position does not help. A fix is
+  under study.
+* **Retrieval with dedup wins on corrections.** Embedding retrieval that keeps the latest
+  statement per subject and relation leads by 6–7 points on generated text.
+* **Overwrites leave stale answers** for 8–17% of facts (9–10% on generated text in the larger
+  worlds).
+* **Capacity.** The default cap is 8,192 slots (`max_slots`); the 5,001-fact worlds needed 8,510
+  and ran with the cap raised to 16,384. Natural-language streams are untested.
 
 ## 7. Reproducibility
 

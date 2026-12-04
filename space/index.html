@@ -84,6 +84,8 @@ li { margin: 6px 0; }
 details { margin: 10px 0; }
 summary { cursor: pointer; color: var(--text-2); font-size: 14px; }
 .note { font-size: 13px; color: var(--text-3); }
+.callout { border-left: 4px solid var(--accent); }
+.callout p { margin: 4px 0; }
 .theme { position: absolute; top: 16px; right: 16px; }
 .theme button { font: inherit; font-size: 13px; background: var(--surface); color: var(--text-2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
 footer { margin-top: 56px; font-size: 13px; color: var(--text-3); }
@@ -103,7 +105,16 @@ footer { margin-top: 56px; font-size: 13px; color: var(--text-3); }
   </div>
   <div class="tiles" id="tiles"></div>
   <p class="note">Synthetic world: 240 invented people × 3 relations per seed, 5 fresh evaluation seeds, recall scored on the
-  first answer token as top-1 over the whole vocabulary, on three held-out question templates per fact.</p>
+  first answer token as top-1 over the whole vocabulary, on three held-out question templates per fact. These are
+  first-token scores, not exact match of the generated answer.</p>
+  <div class="card callout">
+    <p><strong>Known limitation: multi-token answers.</strong> Every recall number on this page before the
+    <a href="#dedup">generated-text section</a> is a first-token score. When the generated text is scored, the memory gets the
+    first token of a multi-token invented name right 76–85% of the time but the whole name only 16–18% of the time. The
+    published read adds the stored answer direction at every decoded position, which repeats or garbles the rest of the
+    name; reading only at the first position does not fix it. Single-token answers (city, job) are unaffected. A fix is
+    under study.</p>
+  </div>
 
   <h2>Recall across backbones</h2>
   <p>The same recipe on three frozen models. Float memory, continuous keys with spiking updates, and the full
@@ -123,7 +134,7 @@ footer { margin-top: 56px; font-size: 13px; color: var(--text-3); }
   <p>A pre-registered comparison on the same worlds and queries, with one scorer for every method. In-context prompting puts
   all 720 statements in the prompt; BM25 retrieves the top sentences with no name parser; the exact-name oracle retrieves every
   sentence that contains the queried person's name. Gated arms are tuned on a separate world to the same damage budget on
-  unrelated prose as the memory.</p>
+  unrelated prose as the memory. All values in this chart are first-token scores.</p>
   <div class="card">
     <div class="controls">
       <div class="seg" role="group" aria-label="Backbone" id="segBase"></div>
@@ -138,19 +149,64 @@ footer { margin-top: 56px; font-size: 13px; color: var(--text-3); }
   token on top of the whole vocabulary, which favours the memory because it adds the answer's output direction exactly
   there. Constrained recall asks only that it outrank the other candidates. On <strong>Gemma 3 270M</strong> the memory wins
   the pre-registered free-recall test (+27.7 points over gated BM25, 5 of 5 seeds, and above the name oracle); constrained,
-  the lead shrinks to +7.9 and the oracle edges ahead (86.7% vs 85.5%). On <strong>Qwen2.5-1.5B</strong> plain BM25 ties the
+  the lead shrinks to +7.9, which is not significant, and the oracle edges ahead (86.7% vs 85.5%). On <strong>Qwen2.5-1.5B</strong> plain BM25 ties the
   memory on free recall (74.6% vs 73.5%) and beats it constrained (87.2% vs 66.9% float, 71.4% ternary).</p>
-  <p>The memory's consistent advantage is <strong>corrections</strong>: retrieval shows the old and the new statement
-  together, so Qwen gives the new answer 38% of the time with BM25 and 50% with the oracle; the memory gives it 69% of the
-  time, stale 8–11%, with no added prompt tokens. The retrieval arms have no newest-first rule yet, which would be the
-  fairer comparison. Switch the metric above to see each view.</p>
+  <p>On <strong>corrections</strong> these retrieval arms show the old and the new statement together, so Qwen gives the new
+  answer 38% of the time with BM25 and 50% with the oracle; the memory gives it 69% of the time, stale 8–11%, with no added
+  prompt tokens. None of these arms drops stale statements. Switch the metric above to see each view.</p>
+  <p>A follow-up added <strong>newest-first</strong> rules on the same worlds:</p>
+  <ul>
+    <li><strong>Gemma 3 270M:</strong> the memory still beats every rule that needs no labels, by 16–43 points.</li>
+    <li><strong>Qwen2.5-1.5B:</strong> retrieving the newest statement that names the person ties it (−4.0 points). That rule
+      throws away most of the person's other facts, and a "prefer the latest" instruction helps neither model.</li>
+  </ul>
+  <p>The next section adds a sentence encoder that keeps the newest statement per person and relation, and it wins.</p>
 
-  <h2>Corrections without gullibility</h2>
-  <p>Half of 120 facts get a true correction three times; the other half get one fake statement. A delta rule takes the fake
-  statement too. In a caller-enabled guard mode, leaky error integrators let three consistent corrections through and let a
-  single distractor decay. The non-spiking Scalar control (Gemma 3 270M) does as well as the spiking version, so the
-  robustness comes from integration, not spikes; and since true corrections repeat while the fake appears once, the guard
-  may partly be counting repeats.</p>
+  <h2 id="dedup">Against embedding retrieval with latest-value dedup</h2>
+  <p>A second pre-registered study asks whether the correction edge survives the common production default: a sentence
+  encoder (bge-base) that keeps only the newest statement per person and relation. Setup:</p>
+  <ul>
+    <li><strong>Worlds and model:</strong> the same kind of synthetic world, larger (1,002 and 5,001 facts, 25% of people
+      corrected), on Qwen2.5-1.5B-Instruct, five scored seeds.</li>
+    <li><strong>Questions:</strong> held-out templates, plus hard paraphrases that share no content word with any template.</li>
+    <li><strong>Scoring:</strong> <strong>exact match of the generated text</strong> for every method.</li>
+  </ul>
+  <p>The pre-registered verdict is <strong>a loss at both scales</strong>.</p>
+  <div class="card"><div class="tablewrap">
+    <table>
+      <tr><th>Generated-text exact match, %</th><th>1k held</th><th>1k hard</th><th>1k new / stale</th><th>5k held</th><th>5k hard</th><th>5k new / stale</th><th>Prose KL 1k / 5k</th><th>Added tokens</th></tr>
+      <tr><td>Exact-name RAG (oracle)</td><td>85.8</td><td>63.6</td><td>51.2 / 32.0</td><td>85.2</td><td>65.9</td><td>54.5 / 27.4</td><td>0 / 0</td><td>38</td></tr>
+      <tr><td>BM25 RAG, k=3 (gated)</td><td>79.0</td><td>32.8</td><td>35.5 / 47.5</td><td>78.0</td><td>44.8</td><td>36.4 / 44.3</td><td>0.0035 / 0.0177</td><td>35</td></tr>
+      <tr><td>Embedding RAG + dedup</td><td>77.6</td><td>57.2</td><td>74.4 / 0.1</td><td>70.0</td><td>56.1</td><td>68.7 / 0.5</td><td>0.274 / 0.280</td><td>13</td></tr>
+      <tr><td>Embedding RAG + dedup (gated)</td><td>74.7</td><td>31.1</td><td>74.4 / 0.1</td><td>68.6</td><td>46.4</td><td>68.7 / 0.5</td><td>0.0021 / 0.0128</td><td>12–13</td></tr>
+      <tr><td>Embedding RAG + "most recent wins" (gated)</td><td>51.4</td><td>20.6</td><td>26.5 / 29.0</td><td>59.9</td><td>28.7</td><td>39.9 / 35.4</td><td>0 / 0</td><td>48–56</td></tr>
+      <tr class="memory"><td>OnlineSlotDAM, float</td><td>49.8</td><td>43.5</td><td>67.9 / 9.2</td><td>47.3</td><td>44.5</td><td>62.8 / 10.3</td><td>0 / 0</td><td>0</td></tr>
+    </table>
+  </div></div>
+  <ul>
+    <li><strong>Corrections: dedup wins</strong> by 6.5 points at 1k and 5.9 at 5k; the memory trails in 9 of 10 seeds and still
+      gives the old answer 9–10% of the time.</li>
+    <li><strong>The 1k hard-paraphrase lead (+12.4) is the damage gate's doing.</strong> The gate blocks many low-overlap
+      questions; against the same retriever without the gate the memory is 13.6 points behind.</li>
+    <li><strong>Against a plain "most recent wins" instruction the memory wins</strong>: +41 / +23 points on corrections and
+      +23 / +16 on hard paraphrases (1k / 5k).</li>
+    <li><strong>What the memory keeps:</strong> no added prompt tokens. Its zero damage on unrelated prose holds only before
+      any prose is streamed in; after a 16k-token stream the KL is 0.11–0.57 (see below).</li>
+    <li><strong>Plain recall is 21–25 points behind</strong>, mostly because of the multi-token limitation above.</li>
+  </ul>
+
+  <h2>Corrections and distractors: the guard counts repeats</h2>
+  <p>Half of 120 facts get a true correction three times; the other half get one fake statement. A delta rule takes the
+  fake statement too. In a caller-enabled guard mode, leaky error integrators let three consistent corrections through and
+  let a single distractor decay.</p>
+  <p>Follow-up controls show <strong>the guard counts repeats; it does not judge content</strong>:</p>
+  <ul>
+    <li>One true restatement lands only 1–10% of updates, and three land 54–75%.</li>
+    <li>Three repeats of a distractor corrupt 57–81% of facts.</li>
+    <li>Writing the distractor as a statement changes nothing.</li>
+    <li>Spiking adds nothing measurable here. A delta rule given the same guarded path does as well as spiking on both Gemma
+      models, and the non-spiking Scalar control matches it on all three.</li>
+  </ul>
   <div class="card">
     <div class="controls"><div class="seg" role="group" aria-label="Backbone" id="segNoise"></div></div>
     <div class="legend"><span><i style="background:var(--s1)"></i>True correction recalled</span>
@@ -162,11 +218,20 @@ footer { margin-top: 56px; font-size: 13px; color: var(--text-3); }
   <p>With the full memory attached, the model reads 20k tokens of unrelated prose; we measure KL to the unedited model.
   Then it streams 16k more unrelated tokens with a surprise-gated write rule and is re-tested on every fact.</p>
   <div class="card"><div class="tablewrap" id="tblNeutral"></div></div>
-  <p>Read the KL with care: the familiarity gate opens on essentially none of these prose tokens, so it shows the gate stays
-  shut on unrelated text, not that an open gate is harmless. The KL is measured before the 16k-token stream, which still
-  adds 1,500–2,350 prose writes, and there is no test yet of prose that mentions a stored person. In an earlier run on
-  Gemma 3 270M, removing the background-habituation filter (which refuses slots whose subject key looks like generic prose)
-  raised KL from 0.0011 to 1.41.</p>
+  <p>This KL was measured <strong>before</strong> the 16k-token stream, when the familiarity gate opens on essentially none of
+  these prose tokens. It shows only that a shut gate is harmless. Follow-up tests open the gate, and <strong>neutrality and
+  locality fail</strong>:</p>
+  <ul>
+    <li><strong>After the stream:</strong> the stream still adds 1,500–2,350 prose slots. Afterwards the same prose shows KL
+      0.57 / 0.14 (float / ternary) on Gemma 3 270M and 0.37 / 0.11 on Qwen2.5-1.5B. On Qwen the gate then opens on up to
+      18% of tokens. Without the background-habituation filter the damage is 2–30× larger, so the filter limits it but does
+      not prevent it.</li>
+    <li><strong>Unstored relation of a stored person:</strong> the gate keys on the subject alone, so it opens on 97–99% of
+      these questions. Gemma 3 270M then answers with one of that person's stored values 93% of the time (Qwen 32% for
+      closed relations, 75% for name relations).</li>
+    <li><strong>Prose that mentions a stored person:</strong> 12–16% of the next eight-token continuations contain a stored
+      answer, against ≤ 0.2% for an invented name.</li>
+  </ul>
 
   <h2>How it works</h2>
   <pre><code>prompt → frozen LM ─ residual at ~65% depth → KeyNet (3 small matrices) → subject key s
@@ -188,13 +253,16 @@ write:  update the best slot with s·Ks_j ≥ τ_s and r·Kr_j ≥ τ_r, else al
   <h2>Limits</h2>
   <ul>
     <li><strong>Synthetic and small.</strong> 720 templated facts per seed, mostly closed answer sets. Nothing here shows it works on natural text.</li>
-    <li><strong>First-token scoring.</strong> Multi-token answers are only checked in the constrained metric.</li>
+    <li><strong>Multi-token answers do not decode.</strong> First-token recall of invented names is 76–85%, generated-text recall 16–18%. A fix is under study.</li>
     <li><strong>Retrieval, not learning.</strong> The memory adds a stored answer direction when a stored subject and relation match. It does not compose or reason.</li>
-    <li><strong>Scoring matters.</strong> Its wins over retrieval are on free first-token recall. On constrained recall BM25 beats it at 1.5B and an exact-name oracle beats it on both models. Its edge is corrections and prompt length.</li>
+    <li><strong>Scoring matters.</strong> Its wins over retrieval are on free first-token recall. On constrained recall BM25 beats it at 1.5B and an exact-name oracle beats it on both models. Its +7.9 constrained lead at 270M is not significant. Its edge is prompt length.</li>
+    <li><strong>Corrections hold up only partly.</strong> Against newest-first retrieval the edge survives on Gemma 3 270M but not on Qwen2.5-1.5B, and embedding retrieval with latest-value dedup beats it by 6–7 points.</li>
+    <li><strong>Neutrality and locality fail when the gate opens.</strong> After a prose stream, unrelated prose shows KL 0.11–0.57. The gate opens on 97–99% of questions about a stored person's unstored relations.</li>
+    <li><strong>The guard counts repeats</strong>, and spiking adds nothing measurable over scalar or guarded-delta updates.</li>
     <li><strong>Supervised writes.</strong> Each fact is written with its answer token and position, which retrieval never gets.</li>
     <li><strong>Not new as a mechanism.</strong> One slot per fact behind a gate follows <a href="https://arxiv.org/abs/2211.11031">GRACE</a>; the read is a modern-Hopfield read, as in <a href="https://arxiv.org/abs/2605.08143">HoReN</a>; output injection follows kNN-LM; and <a href="https://arxiv.org/abs/2601.15324">Prometheus Mind</a> already stores the answer token's unembedding row as the value. Recent editors with gated key-value memories (<a href="https://arxiv.org/abs/2507.18028">NeuralDB</a>, <a href="https://arxiv.org/abs/2506.07899">MEMOIR</a>, <a href="https://arxiv.org/abs/2610.10533">EngramEdit</a>) and two concurrent frozen-model memories (<a href="https://doi.org/10.5281/zenodo.24231887">Told Once</a>, <a href="https://www.alphaxiv.org/abs/2608.ordo-m-sparse-memory-frozen-model">Ordo-M</a>) report stronger locality, and Ordo-M overwrites without stale answers. What is ours is the combination (stream writes with a habituation filter, a familiarity gate, overwrite on correction) and the matched, pre-registered baseline comparison. None of these has been run against it. See the write-up's related-work section.</li>
     <li><strong>Scale.</strong> Recall falls from 86.7% (270M base) to 73.5% (1.5B instruct) and 69.5% (1B instruct); we cannot separate size from instruction tuning.</li>
-    <li><strong>Stale answers.</strong> 8–17% of overwritten facts still return the old answer.</li>
+    <li><strong>Stale answers.</strong> 8–17% of overwritten facts still return the old answer (9–10% on generated text; 0.1–0.5% for retrieval with dedup).</li>
   </ul>
 
   <h2>Reproduce</h2>
@@ -234,11 +302,11 @@ onlineslotdam demo --release qwen25-1.5b --profile ternary_spike</code></pre>
   const t = document.getElementById("tiles");
   [["Gemma 3 270M", "gemma3-270m"], ["Qwen2.5-1.5B-IT", "qwen25-1.5b"], ["Gemma 3 1B-IT", "gemma3-1b"]].forEach(([name, m]) => {
     const f = arm(m, "Float-Delta"), te = arm(m, "Ternary-Spike");
-    t.insertAdjacentHTML("beforeend", `<div class="tile"><div class="k">${name} · held-out recall (free)</div>
+    t.insertAdjacentHTML("beforeend", `<div class="tile"><div class="k">${name} · held-out recall (free, first token)</div>
       <div class="v">${pct(f.held_free)}%</div><div class="s">float memory · ternary spike ${pct(te.held_free)}%</div></div>`);
   });
   t.insertAdjacentHTML("beforeend", `<div class="tile"><div class="k">KL on unrelated prose</div><div class="v">≤ 0.001</div>
-    <div class="s">mean over 20k tokens, every backbone and arm</div></div>`);
+    <div class="s">before any prose is streamed in; 0.11–0.57 after a 16k-token stream</div></div>`);
 
   // ---------- recall chart
   document.getElementById("legRecall").innerHTML = ARMS.map(a => `<span><i style="background:${css(a[2])}"></i>${a[1]}</span>`).join("");
@@ -265,7 +333,7 @@ onlineslotdam demo --release qwen25-1.5b --profile ternary_spike</code></pre>
         const top = Math.max(r.held_free, ...r.held_free_per_seed);
         if (!narrow(W)) el("text", {x: x + bw / 2, y: y(top) - 9, "text-anchor": "middle", class: "val"}, svg, pct(r.held_free));
         el("rect", {x, y: T, width: bw, height: ih, fill: "transparent"}, g);
-        bindTip(g, `<b>${name} · ${label}</b><div class="row">held-out recall ${pct(r.held_free)}% (sd ${(100 * r.held_free_sd).toFixed(1)})</div>
+        bindTip(g, `<b>${name} · ${label}</b><div class="row">held-out recall, first token ${pct(r.held_free)}% (sd ${(100 * r.held_free_sd).toFixed(1)})</div>
           <div class="row">seeds: ${r.held_free_per_seed.map(pct).join(", ")}</div><div class="row">constrained ${pct(r.held_cons)}% · statement ${pct(r.ident)}%</div>`);
       });
     });
@@ -274,14 +342,14 @@ onlineslotdam demo --release qwen25-1.5b --profile ternary_spike</code></pre>
   }
   drawRecall();
   (function () {
-    let h = "<table><tr><th>Backbone</th><th style='text-align:left'>Arm</th><th>Held-out (free)</th><th>sd</th><th>Held-out (cons.)</th><th>Statement</th><th>Per seed</th></tr>";
+    let h = "<table><tr><th>Backbone</th><th style='text-align:left'>Arm</th><th>Held-out (free, 1st token)</th><th>sd</th><th>Held-out (cons., 1st token)</th><th>Statement</th><th>Per seed</th></tr>";
     MODELS.forEach(([m, name]) => (D[m].arms || []).forEach(r => { h += `<tr><td>${name}</td><td style="text-align:left">${r.arm}</td><td>${pct(r.held_free)}</td><td>${(100 * r.held_free_sd).toFixed(1)}</td><td>${pct(r.held_cons)}</td><td>${pct(r.ident)}</td><td>${r.held_free_per_seed.map(pct).join(" / ")}</td></tr>`; }));
     document.getElementById("tblRecall").innerHTML = h + "</table>";
   })();
 
   // ---------- baselines chart
   const BASE_MODELS = [["gemma3-270m", "Gemma 3 270M"], ["qwen25-1.5b", "Qwen2.5-1.5B-IT"]];
-  const METRICS = [["held_free", "Free recall"], ["held_cons", "Constrained recall"], ["t2_new", "New answer after correction"], ["t2_old", "Stale answer (lower is better)"]];
+  const METRICS = [["held_free", "Free recall (1st token)"], ["held_cons", "Constrained (1st token)"], ["t2_new", "New answer after correction"], ["t2_old", "Stale answer (lower is better)"]];
   const LABEL = {base: "Base model, no context", incontext: "In-context, all 720 statements", bm25_k1: "BM25 RAG, k=1",
     bm25_k3_gated: "BM25 RAG, k=3 (gated)", dense_k3: "Dense RAG, model's own states", exact_name: "Exact-name RAG (oracle)",
     slot_float: "OnlineSlotDAM, float", slot_ternary: "OnlineSlotDAM, ternary spike"};
@@ -305,19 +373,19 @@ onlineslotdam demo --release qwen25-1.5b --profile ternary_spike</code></pre>
     rows.forEach((r, i) => {
       const yy = T + i * rowH, g = el("g", {}, svg);
       el("text", {x: L - 10, y: yy + rowH / 2 + 4, "text-anchor": "end", class: r.kind === "mem" ? "val" : (r.kind === "pending" ? "muted" : "")}, g, narrow(W) ? r.label.replace("OnlineSlotDAM, ", "Memory, ").replace("In-context, ", "In-ctx, ").replace(" (oracle)", "") : r.label);
-      if (r.kind === "pending") { el("text", {x: L + 6, y: yy + rowH / 2 + 4, class: "muted"}, g, narrow(W) ? "in progress" : "being run separately");
-        bindTip(g, "<b>Embedding RAG</b><div class='row'>A sentence-encoder retrieval baseline is being run on the same worlds; it will be added here.</div>"); return; }
+      if (r.kind === "pending") { el("text", {x: L + 6, y: yy + rowH / 2 + 4, class: "muted"}, g, narrow(W) ? "see below" : "Qwen only, generated text: see below");
+        bindTip(g, "<b>Embedding RAG</b><div class='row'>Run on Qwen2.5-1.5B only, in a separate study on larger worlds scored on generated text; see the dedup section below.</div>"); return; }
       const v = r[met];
       if (v == null) { el("text", {x: L + 6, y: yy + rowH / 2 + 4, class: "muted"}, g, "not measured"); return; }
       hbar(g, L, yy + 6, Math.max(1, iw * v), rowH - 12, r.kind === "mem" ? css(r.color) : css("--base"));
       el("text", {x: x(v) + 6, y: yy + rowH / 2 + 4, class: "val"}, g, pct(v));
       el("rect", {x: 0, y: yy, width: W, height: rowH, fill: "transparent"}, g);
-      bindTip(g, `<b>${r.label}</b><div class="row">held-out ${pct(r.held_free)}% · constrained ${pct(r.held_cons)}%</div>
+      bindTip(g, `<b>${r.label}</b><div class="row">first token: held-out ${pct(r.held_free)}% · constrained ${pct(r.held_cons)}%</div>
         <div class="row">after a correction: new ${pct(r.t2_new)}% · stale ${pct(r.t2_old)}%</div><div class="row">added prompt tokens ${r.tokens == null ? "—" : Math.round(r.tokens).toLocaleString()} · prose KL ${r.kl == null ? "—" : r.kl.toFixed(5)}</div>`);
     });
     const box = document.getElementById("chartBase"); box.innerHTML = ""; box.appendChild(svg);
-    let h = "<table><tr><th>Method</th><th>Held-out (free)</th><th>Constrained</th><th>New after correction</th><th>Stale</th><th>Prose KL</th><th>Added prompt tokens</th></tr>";
-    rows.forEach(r => { h += r.kind === "pending" ? `<tr class="pending"><td>${r.label}</td><td colspan="6" style="text-align:left">being run separately</td></tr>`
+    let h = "<table><tr><th>Method</th><th>Held-out (free, 1st token)</th><th>Constrained (1st token)</th><th>New after correction</th><th>Stale</th><th>Prose KL</th><th>Added prompt tokens</th></tr>";
+    rows.forEach(r => { h += r.kind === "pending" ? `<tr class="pending"><td>${r.label}</td><td colspan="6" style="text-align:left">run on Qwen2.5-1.5B only, scored on generated text; see below</td></tr>`
       : `<tr class="${r.kind === "mem" ? "memory" : ""}"><td>${r.label}</td><td>${pct(r.held_free)}</td><td>${pct(r.held_cons)}</td><td>${pct(r.t2_new)}</td><td>${pct(r.t2_old)}</td><td>${r.kl == null ? "—" : r.kl.toFixed(4)}</td><td>${r.tokens == null ? "—" : Math.round(r.tokens).toLocaleString()}</td></tr>`; });
     document.getElementById("tblBase").innerHTML = h + "</table>";
   }
