@@ -97,11 +97,24 @@ footer { margin-top: 56px; font-size: 13px; color: var(--text-3); }
   <h1>OnlineSlotDAM</h1>
   <p class="lede">A frozen language model is handed a fact and its answer, writes it in one forward pass, recalls it
   from a paraphrase it never saw, and accepts corrections. One memory slot per fact; an optional spiking variant
-  stores 70%-silent ternary keys and updates through per-coordinate integrate-and-fire error spikes.</p>
+  stores 70%-silent ternary keys and updates through per-coordinate integrate-and-fire error spikes. Measured against
+  retrieval, it mostly loses.</p>
   <div class="links">
     <a href="https://github.com/jordanrburger/onlineslotdam">Code &amp; write-up on GitHub</a>
     <a href="https://huggingface.co/jordanrburger/gemma3-270m-continual-memory">Gemma 3 270M checkpoint</a>
     <a href="https://huggingface.co/jordanrburger/qwen2.5-1.5b-continual-memory">Qwen2.5-1.5B checkpoint</a>
+  </div>
+  <div class="card callout">
+    <p><strong>Main result: a negative one.</strong> Scored on exact match of the generated answer, the memory loses to
+    embedding retrieval that keeps only the latest statement per person and relation. On Qwen2.5-1.5B it gives the
+    corrected answer 6.5 points less often at 1,002 facts (67.9% vs 74.4%) and 5.9 points less often at 5,001 facts (62.8% vs
+    68.7%), behind in 9 of 10 seeds (<a href="#dedup">details</a>). On static facts at the same size, gated BM25 top-3 beats it
+    by about 20 points when each method ranks the right answer among the candidates (87.2% vs 66.9%).</p>
+    <p>It holds up only in narrower cases: on a tiny model (Gemma 3 270M) that barely uses facts in its prompt; against
+    gated retrieval told that the most recent statement wins (+23 to +41 points on corrections); and in prompt length, since
+    it adds no tokens. Its 12.4-point lead on hard paraphrases at 1,002 facts comes from the retrieval arm's damage gate:
+    without the gate, that retriever is 13.6 points ahead. No part of the mechanism is new; what this work adds is the
+    measured comparison.</p>
   </div>
   <div class="tiles" id="tiles"></div>
   <p class="note">Synthetic world: 240 invented people × 3 relations per seed, 5 fresh evaluation seeds, recall scored on the
@@ -145,7 +158,9 @@ footer { margin-top: 56px; font-size: 13px; color: var(--text-3); }
     <div id="chartBase"></div>
     <details><summary>Table view</summary><div class="tablewrap" id="tblBase"></div></details>
   </div>
-  <p>The honest reading: <strong>the scoring rule decides the ranking</strong>. Free recall asks for the right answer's first
+  <p>On <strong>Qwen2.5-1.5B</strong>, scored among the answer candidates, <strong>gated BM25 top-3 beats the memory by
+  20.3 points</strong> (87.2% vs 66.9% float; 71.4% ternary), and the exact-name oracle reaches 97.0%.</p>
+  <p>More broadly, <strong>the scoring rule decides the ranking</strong>. Free recall asks for the right answer's first
   token on top of the whole vocabulary, which favours the memory because it adds the answer's output direction exactly
   there. Constrained recall asks only that it outrank the other candidates. On <strong>Gemma 3 270M</strong> the memory wins
   the pre-registered free-recall test (+27.7 points over gated BM25, 5 of 5 seeds, and above the name oracle); constrained,
@@ -260,7 +275,7 @@ write:  update the best slot with s·Ks_j ≥ τ_s and r·Kr_j ≥ τ_r, else al
     <li><strong>Neutrality and locality fail when the gate opens.</strong> After a prose stream, unrelated prose shows KL 0.11–0.57. The gate opens on 97–99% of questions about a stored person's unstored relations.</li>
     <li><strong>The guard counts repeats</strong>, and spiking adds nothing measurable over scalar or guarded-delta updates.</li>
     <li><strong>Supervised writes.</strong> Each fact is written with its answer token and position, which retrieval never gets.</li>
-    <li><strong>Not new as a mechanism.</strong> One slot per fact behind a gate follows <a href="https://arxiv.org/abs/2211.11031">GRACE</a>; the read is a modern-Hopfield read, as in <a href="https://arxiv.org/abs/2605.08143">HoReN</a>; output injection follows kNN-LM; and <a href="https://arxiv.org/abs/2601.15324">Prometheus Mind</a> already stores the answer token's unembedding row as the value. Recent editors with gated key-value memories (<a href="https://arxiv.org/abs/2507.18028">NeuralDB</a>, <a href="https://arxiv.org/abs/2506.07899">MEMOIR</a>, <a href="https://arxiv.org/abs/2610.10533">EngramEdit</a>) and two concurrent frozen-model memories (<a href="https://doi.org/10.5281/zenodo.24231887">Told Once</a>, <a href="https://www.alphaxiv.org/abs/2608.ordo-m-sparse-memory-frozen-model">Ordo-M</a>) report stronger locality, and Ordo-M overwrites without stale answers. What is ours is the combination (stream writes with a habituation filter, a familiarity gate, overwrite on correction) and the matched, pre-registered baseline comparison. None of these has been run against it. See the write-up's related-work section.</li>
+    <li><strong>No part of the mechanism is new.</strong> One slot per fact behind a gate follows <a href="https://arxiv.org/abs/2211.11031">GRACE</a>; the read is a modern-Hopfield read, as in <a href="https://arxiv.org/abs/2605.08143">HoReN</a>; output injection follows kNN-LM; <a href="https://arxiv.org/abs/2601.15324">Prometheus Mind</a> already writes facts from text into a frozen model's memory and stores the answer token's unembedding row as the value; and read-time gates appear in GRACE, <a href="https://arxiv.org/abs/2506.07899">MEMOIR</a>, <a href="https://arxiv.org/abs/2507.18028">NeuralDB</a> and <a href="https://doi.org/10.5281/zenodo.24231887">Told Once</a>. Told Once reports unchanged replies to questions about names it was not told. <a href="https://www.alphaxiv.org/abs/2608.ordo-m-sparse-memory-frozen-model">Ordo-M</a> reports no stale answers after overwriting 50 of 500 facts, but also finds that its memory damages prose mentioning a stored entity and stays below retrieval on a real documentation domain. What this work adds is the pre-registered, damage-matched comparison, not a mechanism. None of these has been run against it. See the write-up's related-work section.</li>
     <li><strong>Scale.</strong> Recall falls from 86.7% (270M base) to 73.5% (1.5B instruct) and 69.5% (1B instruct); we cannot separate size from instruction tuning.</li>
     <li><strong>Stale answers.</strong> 8–17% of overwritten facts still return the old answer (9–10% on generated text; 0.1–0.5% for retrieval with dedup).</li>
   </ul>

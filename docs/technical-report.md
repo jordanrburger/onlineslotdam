@@ -5,40 +5,43 @@
 ## Abstract
 
 We describe OnlineSlotDAM, an external associative memory that lets a frozen causal language
-model acquire facts from a text stream without gradient updates. Each fact occupies one slot
-addressed by a learned subject key and an untrained relation key read from the model's own
-residual stream; the slot's value is the unembedding direction of the answer token (as in the
-concurrent Prometheus Mind), added to the final residual at read time. Three small mechanisms make the memory usable as a stream
-consumer: online centring of relation keys, a background-habituation filter that refuses slots
-for generic prose, and a familiarity gate on reads. A spiking variant stores 70%-silent ternary
-keys and values and updates slots through per-coordinate leaky integrate-and-fire (LIF) error
-neurons. On a synthetic world of 720 facts per seed, the memory recalls 86.7% of facts from
-held-out paraphrases on Gemma 3 270M (82.2% ternary), 73.5% on Qwen2.5-1.5B-Instruct (73.9%
-ternary) and 69.5% on Gemma 3 1B-IT (57.3% ternary), keeps ≥ 97.9% of that after 16k tokens of
-unrelated stream, and changes next-token predictions on unrelated prose by a mean KL of at most
-0.001 before any prose is streamed in. After the 16k-token prose stream the same prose shows KL
-0.11–0.57, and the gate opens on up to 18% of its tokens (see Limitations). Writes are supervised:
-each statement is written together with its answer token and position. In a pre-registered
-comparison with outside baselines on the same worlds, how recall is scored decides the ranking.
-Scored on the free first token, the memory beats every prompt-based method on Gemma 3 270M,
-including an exact-name retrieval oracle (+27.7 points over gated BM25). Scored among the answer
-candidates (constrained), its lead over gated BM25 shrinks to +7.9, which is not significant,
-and the oracle beats it. On
-Qwen2.5-1.5B, gated BM25 ties it on free recall and beats it by 16–20 points on constrained
-recall. After one overwrite the float memory gives the new answer 19 (Qwen2.5) and 28 (Gemma 3
-270M) points more often than the best of these retrieval arms, none of which drops stale facts.
-All of these recall figures are first-token scores. A second pre-registered study on Qwen2.5-1.5B
-scores generated text on worlds of 1,002 and 5,001 facts. There, embedding retrieval that keeps
-only the latest statement per subject and relation beats the memory on corrections by 6.5 and 5.9
-points; the memory beats a plain "most recent wins" instruction by 23–41 points. It also exposes a
-limitation: the memory gets the first token of multi-token answers right 76–85% of the time, but
-the whole generated answer only 16–18%. Pre-registered follow-up checks find three more weak
-points:
-* against newest-first retrieval, the correction edge survives on Gemma 3 270M but not on
-  Qwen2.5-1.5B;
-* the read gate opens on 97–99% of questions about a stored person's unstored relations, and then
-  often injects a stored answer;
-* the noise guard works by counting repeats, not by judging content.
+model take facts from a text stream without gradient updates, and we report mostly negative
+results from comparing it with retrieval. Each fact occupies one slot addressed by a learned
+subject key and an untrained relation key read from the model's own residual stream; the slot's
+value is the unembedding row of the answer token (as in the concurrent Prometheus Mind), added to
+the final residual at read time. A familiarity gate decides whether to read, and a
+background-habituation filter refuses slots for generic prose. A spiking variant stores
+70%-silent ternary codes. No part of this mechanism is new.
+
+The main result is a loss. In a pre-registered study on Qwen2.5-1.5B-Instruct scored by exact
+match of the generated answer, on synthetic worlds of 1,002 and 5,001 facts, embedding retrieval
+that keeps only the latest statement per subject and relation gives the corrected answer 6.5
+points more often than the memory at 1k facts (74.4% vs 67.9%) and 5.9 points more often at 5k
+(68.7% vs 62.8%), ahead in 9 of 10 seeds. On static facts at the same model size, an earlier
+pre-registered comparison finds gated BM25 top-3 ahead by 20.3 points when each method ranks the
+right answer among the candidates (87.2% vs 66.9%). The memory's one lead on generated text, 12.4
+points on hard paraphrases at 1k facts, is the doing of the retrieval arm's damage gate: against
+the same retriever without the gate the memory is 13.6 points behind.
+
+The memory holds up in three narrower settings:
+* on a tiny model (Gemma 3 270M), which barely uses facts placed in its prompt, it beats every
+  prompt-based method on first-token recall (+27.7 points over gated BM25), although its lead
+  among the answer candidates (+7.9) is not significant;
+* against gated retrieval told that the most recent statement wins, it leads by 23–41 points on
+  corrections;
+* it adds no tokens to the prompt.
+
+It also has four weak points:
+* it gets the first token of multi-token answers right 76–85% of the time but the whole
+  generated answer only 16–18%;
+* its near-zero effect on unrelated prose (mean KL ≤ 0.001) holds only before prose is streamed
+  in; after a 16k-token stream the KL is 0.11–0.57;
+* the read gate opens on 97–99% of questions about a stored person's unstored relations, and
+  then often injects a stored answer;
+* its noise guard works by counting repeats, not by judging content.
+
+Writes are supervised: each statement is written with its answer token and position. Unless
+marked otherwise, recall figures in Section 4 are first-token scores.
 
 ## 1. Problem
 
@@ -181,7 +184,10 @@ code's cost is model-dependent.
 
 **Outside baselines.** A pre-registered comparison on identical worlds and queries, with one
 scorer for every arm, sentence-level retrieval, and gates tuned on seed 200 to the same damage
-budget (`results/f4c2/`). The base model alone recalls 0.1%. Putting all 720 statements in the
+budget (`results/f4c2/`). On Qwen2.5-1.5B the memory loses: scored among the answer candidates,
+gated BM25 top-3 recalls 87.2% of held-out facts against 66.9% for the float memory (Holm
+p = 0.016) and 71.4% for the ternary one (p = 0.024). The rest of this paragraph uses free
+first-token scoring, on which the pre-registered verdicts were defined. The base model alone recalls 0.1%. Putting all 720 statements in the
 prompt (~18k tokens) gives 7.9% on Gemma 3 270M, whose local attention cannot reach most of the
 prompt, and 21.7% on Qwen2.5-1.5B. Gated BM25 top-3 gives 58.9% and 74.6%. An oracle that
 retrieves every sentence containing the queried person's exact name gives 66.6% and 83.3% (97.0%
@@ -280,52 +286,59 @@ Each part of the mechanism has a clear ancestor. GRACE (Hartvigsen et al., 2022,
 entry per edit, which is the closest prior design. SERAC (Mitchell et al., 2022, arXiv 2206.06520)
 pairs an edit memory with a scope classifier, the role our familiarity gate plays. Larimar (Das
 et al., 2024, arXiv 2403.11901) adds an external episodic memory for one-shot editing and
-forgetting; T-Patcher (Huang et al., 2023, arXiv 2301.09785) and WISE (Wang et al., 2024, arXiv
-2405.14768) add neurons or side memories with routing for continual edits. Weight-editing methods
-such as ROME (Meng et al., 2022, arXiv 2202.05262) and MEMIT (arXiv 2210.07229) instead change
-model weights. Injecting a retrieved answer at the output follows kNN-LM (Khandelwal et al.,
-2020, arXiv 1911.00172). The read, a sharpened similarity followed by a high-temperature softmax
-over stored patterns, is a dense associative memory / modern Hopfield read (Krotov & Hopfield,
-2016, arXiv 1606.01164; Ramsauer et al., 2020, arXiv 2008.02217). The per-coordinate spike
-updates are Sigma-Delta error coding (O'Connor & Welling, 2016, arXiv 1611.02024), and the binary
-baseline is FlyHash (Dasgupta, Stevens & Navlakha, Science 2017). The prompt-based baselines
-belong to the in-context and retrieval editing family of IKE (Zheng et al., 2023, arXiv
-2305.12740) and MeLLo / MQuAKE (Zhong et al., 2023, arXiv 2305.14795).
+forgetting; Transformer-Patcher (Huang et al., 2023, arXiv 2301.09785) adds trained neurons for
+sequential edits, and WISE (Wang et al., 2024, arXiv 2405.14768) adds a side memory with a router.
+Weight-editing methods such as ROME (Meng et al., 2022, arXiv 2202.05262) and MEMIT (Meng et al.,
+2022, arXiv 2210.07229) instead change the model itself. Injecting a retrieved answer at the
+output follows kNN-LM (Khandelwal et al., ICLR 2020, arXiv 1911.00172). The read, a sharpened
+similarity followed by a high-temperature softmax over stored patterns, is a dense associative
+memory / modern Hopfield read (Krotov & Hopfield, 2016, arXiv 1606.01164; Ramsauer et al., 2020,
+arXiv 2008.02217). The per-coordinate spike updates follow Sigma-Delta coding of activation
+changes (O'Connor & Welling, 2016, arXiv 1611.02024), and the binary baseline is FlyHash
+(Dasgupta, Stevens & Navlakha, Science 358:793, 2017). The prompt-based baselines belong to the
+in-context editing of IKE (Zheng et al., 2023, arXiv 2305.12740) and to MeLLo, the memory-based
+editor introduced with the MQuAKE benchmark (Zhong et al., 2023, arXiv 2305.14795).
 
 **Recent editors with a gated key-value memory.** NeuralDB (Fei et al., 2025, arXiv 2507.18028)
-represents edited facts as a neural key-value database with a non-linear gated retrieval module
-that acts only when a query involves an edited fact, and edits 10,000 facts on ZsRE and
-CounterFact. MEMOIR (Wang et al., 2025, arXiv 2506.07899) writes edits into a residual memory
-module, confining each edit to its own sparse subset of parameters and matching activation
-patterns at inference to decide which edits apply. HoReN (Fang et al., 2026, arXiv 2605.08143)
-wraps one MLP layer with a codebook whose entries are also Hopfield patterns, retrieved by angular
-similarity and refined by damped Hopfield dynamics so paraphrases reach the right entry; its read
-is close to ours. EngramEdit (Cai et al., 2026, arXiv 2610.10533) updates the shared n-gram
-embeddings of a conditional-memory model so that an edited fact comes out across wordings.
+represents edited facts as a neural key-value database: keys are averaged activations for the
+subject at one layer, values are residual vectors optimised per fact, and a cosine threshold
+decides whether a query reads an entry. It edits up to 100,000 facts on ZsRE and CounterFact.
+MEMOIR (Wang et al., 2025, arXiv 2506.07899) writes edits into a residual memory module,
+confining each edit to its own sparse subset of parameters and matching activation patterns at
+inference to decide which edits apply. HoReN (Fang et al., 2026, arXiv 2605.08143) wraps one MLP
+layer with a codebook that grows online as edits arrive; its entries are also Hopfield patterns,
+retrieved by angular similarity and refined by damped Hopfield dynamics, a read close to ours.
+EngramEdit (Cai et al., 2026, arXiv 2610.10533) updates the shared n-gram embeddings of a
+conditional-memory model so that an edited fact comes out across wordings. All four report
+locality (specificity) on standard editing benchmarks, where we have not measured.
 
 **Concurrent work on memory for frozen models.** Three recent preprints attach a memory to a
-frozen model without changing its weights. Prometheus Mind (Wind, 2026, arXiv 2601.15324) stores
-facts in a table read through an attention key and value near the top of Qwen3-4B, and its stored
-value is the answer token's unembedding row, the same value we use; facts are extracted by
-trained adapters, and it has no write gate, correction mechanism or baseline comparison. Told Once
-(Washburn, 2026, Zenodo, doi:10.5281/zenodo.24231887) adds one entry per name to the built-in
-n-gram lookup memory of DeepSeek-V4.1-Flash, solving each entry's value offline, and reports
-replies on untold questions identical to the unedited model's. Ordo-M (Gavrilov, writing as
-Gavery, 2026, alphaXiv: https://www.alphaxiv.org/abs/2608.ordo-m-sparse-memory-frozen-model)
-grafts trainable per-entity value slots, addressed by entity name, onto a frozen Qwen3-8B with a
-positional gate, and reports overwriting 50 of 500 facts with no change to the other 450; its
-slots are trained by gradient and its implementation is not released. All three report stronger
-locality than ours, which fails on questions about a stored person's unstored relations, and Ordo-M's overwrites leave no stale answers where ours leave
-8–17%.
+frozen model without changing its weights.
+* Prometheus Mind (Wind, 2026, arXiv 2601.15324) extracts facts from input text with trained
+  adapters and stores them in a table read through an attention key and value near the top of
+  Qwen3-4B. Its stored value is the answer token's unembedding row, as ours is. It reports no
+  correction mechanism, no locality test and no comparison with outside methods.
+* Told Once (Washburn, 2026, Zenodo, doi:10.5281/zenodo.24231887) adds one entry per name to the
+  built-in n-gram lookup memory of DeepSeek-V4.1-Flash, solving each entry's value by
+  Gauss–Newton steps, and gates the entry by the kind of question asked. It reports replies on
+  questions about untold names identical to the unedited model's.
+* Ordo-M (Gavrilov, writing as Gavery, 2026, alphaXiv:
+  https://www.alphaxiv.org/abs/2608.ordo-m-sparse-memory-frozen-model) grafts per-entity value
+  slots, addressed by a deterministic function of the entity's name, onto a frozen Qwen3-8B. The
+  slots are trained by gradient, a parameter-free per-token gate decides where the memory
+  speaks, and the implementation is not released. Overwriting 50 of 500 facts leaves 0% old
+  answers and no damage to the other 450, where ours leave 8–17% stale answers; the author notes
+  that these new values were ones the base model already preferred. Ordo-M meets two of our
+  failures as well: its memory raises perplexity on prose that mentions a stored entity, and on
+  a real documentation domain it stays below lexical and hybrid retrieval.
 
-**What this report adds.** Not the mechanism: one slot per fact (GRACE), the Hopfield-style read
-(HoReN) and the unembedding-row value (Prometheus Mind) all exist. The contribution is the
-combination (one-pass writes from a stream with a background-habituation filter on new slots, a
-familiarity gate on reads, overwrite on correction, a trained subject key with a separately
-centred untrained relation key) and a pre-registered comparison against in-context and retrieval
-baselines matched for damage on the same world. We have not compared against GRACE, WISE,
-Larimar, NeuralDB, MEMOIR, HoReN or the three concurrent works on a standard editing benchmark,
-and our synthetic world cannot be scored on theirs.
+**What this report adds.** No new mechanism. One slot per fact (GRACE), the Hopfield-style read
+(HoReN), writes from text into a frozen model's memory with the unembedding row as value
+(Prometheus Mind) and read-time gates (GRACE, NeuralDB, MEMOIR, Told Once) all exist. What we add
+is measurement: pre-registered comparisons with in-context and retrieval baselines on the same
+synthetic worlds, with damage-matched gates, which the memory mostly loses. We have not compared
+against GRACE, WISE, Larimar, NeuralDB, MEMOIR, HoReN or the three concurrent works on a standard
+editing benchmark, and our synthetic world cannot be scored on theirs.
 
 ## 6. Limitations
 

@@ -15,7 +15,33 @@ write-up:
 | Interactive report | [huggingface.co/spaces/jordanrburger/onlineslotdam-report](https://huggingface.co/spaces/jordanrburger/onlineslotdam-report) |
 | Technical write-up | [docs/technical-report.md](docs/technical-report.md) |
 
-**Headline (synthetic fact world, 5 fresh evaluation seeds; first-token recall — the first answer token is top-1 over the whole vocabulary — not exact match of the generated answer):**
+## Main result: a negative one
+
+**Scored on exact match of the generated answer, the memory loses to embedding retrieval with
+latest-value dedup.** In a pre-registered comparison on Qwen2.5-1.5B-Instruct with worlds of 1,002
+and 5,001 facts, a sentence-encoder retriever that keeps only the newest statement per person and
+relation gives the corrected answer 6.5 points more often at 1k facts (74.4% vs 67.9%) and 5.9
+points more often at 5k (68.7% vs 62.8%). It is ahead in 9 of 10 seeds
+([details](#against-embedding-retrieval-with-latest-value-dedup-qwen25-15b-generated-text)).
+On static facts at the same model size, plain retrieval also wins: when each method only has to
+rank the right answer among the candidates, gated BM25 top-3 beats the memory by about 20 points
+(87.2% vs 66.9%).
+
+The memory holds up only in narrower cases:
+
+* **Tiny models.** Gemma 3 270M barely uses facts placed in its prompt (all 720 statements in
+  context give 8% recall). There the memory beats every prompt-based method on first-token recall.
+  Its constrained lead over gated BM25 (+7.9) is not significant.
+* **Against gated recency.** A retriever that returns three statements in order, with an
+  instruction that the later one is correct, trails the memory by 23–41 points on corrections.
+* **Prompt length.** The memory adds no tokens to the prompt; retrieval adds 12–56 per question.
+
+Its one apparent win on generated text, a 12.4-point lead on hard paraphrases at 1k facts, comes
+from the damage gate on the retrieval arm, not from the memory: against the same retriever
+without the gate, the memory is 13.6 points behind. No part of the mechanism is new (see
+[limits](#honest-limits)); what this repository adds is the measured comparison.
+
+**Recall on the synthetic world (5 fresh evaluation seeds; first-token recall — the first answer token is top-1 over the whole vocabulary — not exact match of the generated answer):**
 
 | Backbone | Float memory | Ternary-Spike memory | Retention after 16k prose tokens | KL on unrelated prose, before the prose stream |
 | --- | ---: | ---: | ---: | ---: |
@@ -31,17 +57,13 @@ and ties BM25 at 1.5B, but when each method only has to rank the right answer am
 models.
 
 **Corrections.** The memory beats retrieval that keeps every version of a fact. Against
-newest-first retrieval the edge survives on Gemma 3 270M but not on Qwen2.5-1.5B. In a
-pre-registered follow-up scored on generated text, embedding retrieval that keeps only the latest
-statement per person and relation beats it by 6–7 points
-([details](#against-embedding-retrieval-with-latest-value-dedup-qwen25-15b-generated-text)).
+newest-first retrieval the edge survives on Gemma 3 270M but not on Qwen2.5-1.5B, and latest-value
+dedup beats it (above).
 
 **Neutrality and locality.** The near-zero KL in the table holds only before any prose is streamed
 in. After the 16k-token stream, unrelated prose shows KL 0.11–0.57. The read gate also opens on
 97–99% of questions about a stored person's unstored relations, and then often answers with a
 stored value.
-
-**What the memory still offers:** zero added prompt tokens.
 
 > **Known limitation: multi-token answers.** Every recall number in the headline and in the result
 > tables below is a first-token score. When the generated text is scored instead, the memory gets
@@ -197,10 +219,13 @@ BM25 top-3, 5 of 5 seeds, p = 0.0003, at matched damage). On constrained recall 
 | **OnlineSlotDAM Float-Delta** | **86.7** [83.7–89.0] | 85.5 | 78.6 / 14.7 | 86.5 | 0.0010 | 0 |
 | **OnlineSlotDAM Ternary-Spike** | **82.2** [79.1–84.4] | 81.1 | 70.7 / 16.6 | 81.9 | 0.0002 | 0 |
 
-**Qwen2.5-1.5B-Instruct** — pre-registered verdict: **inconclusive**. On free recall, gated BM25
-ties the memory (74.6 vs 73.5, p = 0.58; per-seed memory minus BM25 −13.0, +1.2, −7.8, +15.7, −1.2)
-and the exact-name oracle beats it. On constrained recall BM25 wins by 16–20 points (87.2 vs 66.9
-float / 71.4 ternary). On corrections the float memory leads BM25 by 31 points and the oracle by 19.
+**Qwen2.5-1.5B-Instruct** — **on constrained recall the memory loses to gated BM25 top-3 by 20.3
+points** (87.2 vs 66.9 float; 15.8 points against the ternary memory's 71.4), and the exact-name
+oracle reaches 97.0. The pre-registered verdict uses free recall and is **inconclusive**: gated
+BM25 ties the memory (74.6 vs 73.5, p = 0.58; per-seed memory minus BM25 −13.0, +1.2, −7.8,
++15.7, −1.2) and the exact-name oracle beats it. On corrections the float memory leads BM25 by 31
+points and the oracle by 19, but these arms keep every version of a fact; dedup reverses this
+(next section).
 
 | Method | T1 held-out (free) [min–max] | T1 held-out (cons.) | T2 new / old | T3 held-out | T4 KL | Added prompt tokens |
 | --- | ---: | ---: | :---: | ---: | ---: | ---: |
@@ -355,13 +380,17 @@ into the package is planned.
 * **Scale.** Recall falls from 86.7% (270M base) to 73.5% (1.5B instruct) and 69.5% (1B
   instruct) with the same recipe; the ternary key code fails outright on Gemma 3 1B-IT. We have
   not separated model size from instruction tuning.
-* **Not new as a mechanism.** One slot per fact behind a similarity gate is GRACE's codebook; the
-  read is a modern-Hopfield / dense-associative-memory read (as in HoReN); output-side injection
-  follows kNN-LM; and the concurrent Prometheus Mind already uses the answer's unembedding row as
-  the stored value. Concurrent frozen-model memories (Told Once, Ordo-M) report stronger locality,
-  and Ordo-M overwrites without stale answers. The
-  [technical report](docs/technical-report.md#5-related-work) lists prior and concurrent work. We
-  have not compared against any of these editors on a standard editing benchmark.
+* **No part of the mechanism is new.** One slot per fact behind a similarity gate is GRACE's
+  codebook; the read is a modern-Hopfield / dense-associative-memory read (as in HoReN);
+  output-side injection follows kNN-LM; the concurrent Prometheus Mind already writes facts from
+  text into a memory on a frozen model and uses the answer's unembedding row as the stored value;
+  and read-time gates appear in GRACE, MEMOIR, NeuralDB and Told Once. Told Once reports unchanged
+  replies to questions about names it was not told. Ordo-M reports no stale answers and no damage
+  to other stored facts after overwriting 50 of 500, but finds, as we do, that its memory damages
+  prose that mentions a stored entity, and that it stays below retrieval on a real documentation
+  domain. The [technical report](docs/technical-report.md#5-related-work) lists prior and
+  concurrent work. We have not compared against any of these editors on a standard editing
+  benchmark.
 * **Overwrites leave stale answers.** 8–17% of overwritten facts still return the old answer
   (9–10% on generated text in the larger worlds, against 0.1–0.5% for retrieval with dedup).
 * **Capacity.** The package caps the memory at 8,192 slots by default (`max_slots`). A 5,001-fact
