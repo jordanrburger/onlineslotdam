@@ -7,6 +7,8 @@
     onlineslotdam eval        --model gemma3-270m            # four arms on seeds 0..4
     onlineslotdam baselines   --model gemma3-270m            # in-context, BM25 and exact-name RAG
     onlineslotdam all         --model gemma3-270m            # cache + train-keys + tune + eval
+    onlineslotdam f4c         --model gemma3-270m            # pre-registered baselines, first-token scoring
+    onlineslotdam f4d         --model qwen25-1.5b            # embedding retrieval + dedup, generated-text scoring
     onlineslotdam demo        --release qwen25-1.5b          # live demo with the released checkpoint
     onlineslotdam table       results/                       # print the results tables from JSON
 
@@ -75,6 +77,18 @@ def cmd_baselines(a):
                   log=lambda m: print(m, flush=True))
 
 
+def cmd_f4c(a):
+    from .f4c import run
+    run(get_spec(a.model), stage=a.stage, seeds=_seeds(a.seeds), out_dir=a.out, memory_tuning=a.memory_tuning,
+        skip_incontext=a.skip_incontext, smoke=a.smoke)
+
+
+def cmd_f4d(a):
+    from .f4d import run
+    run(get_spec(a.model), stage=a.stage, scales=tuple(x for x in a.scales.split(",") if x), seeds=_seeds(a.seeds),
+        out_dir=a.out, memory_tuning=a.memory_tuning, smoke=a.smoke)
+
+
 def cmd_all(a):
     t0 = time.time()
     cmd_cache(a)
@@ -119,6 +133,18 @@ def main(argv=None):
     add("eval", cmd_eval, seeds=True)
     add("baselines", cmd_baselines, seeds=True).add_argument("--no-timing", action="store_true")
     add("all", cmd_all, seeds=True, keys=True)
+    for name, fn, stages, out in (("f4c", cmd_f4c, ("all", "tune", "eval", "summary"), "runs/f4c"),
+                                  ("f4d", cmd_f4d, ("all", "build", "tune", "eval", "summary"), "runs/f4d")):
+        p = add(name, fn, seeds=True)
+        p.set_defaults(out=out)
+        p.add_argument("--stage", default="all", choices=stages)
+        p.add_argument("--memory-tuning", default=None,
+                       help="tuning JSON from `onlineslotdam tune` (default runs/tuning_<model>.json)")
+        p.add_argument("--smoke", action="store_true", help="a small subset of questions and stories, for a quick check")
+        if name == "f4c":
+            p.add_argument("--skip-incontext", action="store_true")
+        else:
+            p.add_argument("--scales", default="100,1k,5k")
     d = add("demo", cmd_demo, model=False)
     d.add_argument("--release", default="gemma3-270m", choices=("gemma3-270m", "qwen25-1.5b"))
     d.add_argument("--profile", default=None)

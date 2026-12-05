@@ -328,10 +328,11 @@ in 9 of 10 seeds.
 * **Damage at 5k.** The gates tuned at 1k overshoot the budget at 5k (0.0128 for the dedup arm).
   That favours retrieval on recall, but not on corrections, where the gate passes every question.
 
-The `onlineslotdam baselines` command in this package is the earlier, simpler harness (whole
-stored strings as documents, no damage-matched gates); it gives lower BM25 and exact-name numbers
-(e.g. 62.3% for BM25 top-3 on Qwen) and is kept for reference. Porting the pre-registered harness
-into the package is planned.
+Both pre-registered harnesses are in the package: `onlineslotdam f4c` produces the first-token
+baseline tables above and `onlineslotdam f4d` the generated-text comparison
+([Reproduce](#reproduce)). The older `onlineslotdam baselines` command is a simpler harness
+(whole stored strings as documents, no damage-matched gates); it gives lower BM25 and exact-name
+numbers (e.g. 62.3% for BM25 top-3 on Qwen) and is kept for reference.
 
 ## Honest limits
 
@@ -417,6 +418,22 @@ onlineslotdam baselines --model gemma3-270m --out runs   # earlier baseline harn
 onlineslotdam table runs                                 # same tables as above, from your own run
 ```
 
+The two pre-registered baseline comparisons run after `onlineslotdam all` for the same model,
+one command each:
+
+```bash
+onlineslotdam f4c --model gemma3-270m   # first-token comparison: tune on seed 200, eval seeds 0..4 -> runs/f4c
+onlineslotdam f4d --model qwen25-1.5b   # generated-text comparison: build 100/1k/5k worlds, tune, eval -> runs/f4d
+```
+
+Both read the memory settings from `runs/tuning_<model>.json` (`--memory-tuning` to change it)
+and end with the pre-registered verdict (`summary_f4c.json`, `summary_f4d.md`). `--stage` runs
+one stage at a time (`tune`, `eval`, `summary`; `build` for f4d) and `--smoke` runs a small
+subset as a quick check. On an Apple M-series laptop (MPS), f4c took 15–25 minutes per seed and
+f4d about 2.5 hours in all (4–5, 10–11 and 11–12 minutes per seed at 100, 1k and 5k facts). A
+re-run of both commands from this package reproduces the published tables; see
+[`results/reproduction/`](results/reproduction).
+
 Or stage by stage: `cache`, `train-keys` (or `import-keys`), `tune`, `eval` (see `onlineslotdam --help`). Use
 `--model qwen25-1.5b` or `--model gemma3-1b` for the other backbones. On an Apple M-series
 laptop (MPS), the published 5-seed evaluations took 6–8 minutes after caching, KeyNet training
@@ -468,7 +485,8 @@ print(mem.predict_next("Everyone knows that Mara Velt comes from"))   # edit_tok
 | KeyNet geometry on the tuning world | `onlineslotdam train-keys` | `results/<model>/train_key_<model>.json` |
 | Calibrated thresholds | `onlineslotdam tune` | `results/<model>/tuning_<model>.json` |
 | Memory arms, T1–T4 | `onlineslotdam eval` | `results/<model>/eval_<model>.json` |
-| Outside baselines (tables above) | pre-registered harness, not yet in the package | `results/f4c2/` |
+| Outside baselines, first token (tables above) | `onlineslotdam f4c` | `results/f4c2/` |
+| Embedding retrieval with latest-value dedup, generated text | `onlineslotdam f4d` | `results/f4d/` |
 | Outside baselines (earlier harness) | `onlineslotdam baselines` | `results/<model>/baselines_<model>.json` |
 
 **Provenance of the Gemma 3 270M tables.** The Qwen and Gemma 3 1B results were produced by the
@@ -493,6 +511,8 @@ onlineslotdam/
   scoring.py    frozen readout and the T1–T4 suites
   pipeline.py   calibration on seed 200 and evaluation on seeds 0..4
   baselines.py  earlier outside-baselines harness (in-context, BM25, exact-name RAG)
+  f4c.py        pre-registered outside baselines, damage-matched gates, first-token scoring
+  f4d.py        sentence-encoder retrieval with latest-value dedup, generated-text scoring (Qwen)
   inference.py  SlotMemory: attach a released checkpoint to a live model
   report.py     tables from result JSONs
 results/        the result JSONs behind every table above
