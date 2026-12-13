@@ -71,8 +71,9 @@ stored value.
 > name only 16–18% of the time: the published read adds the stored answer direction at every
 > decoded position, which repeats or garbles the rest of the name. Reading the memory only at the
 > first position does not fix it (the model then invents the rest). Single-token answers (city,
-> job) are unaffected. A fix is under study; until then, rely on the memory only for answers that
-> are a single token.
+> job) are unaffected. Follow-up chain copying fixes multi-token recall at the cost of larger
+> relation leaks and prose damage ([addendum](#follow-up-addendum-f8f10-multi-token-answers-and-relation-gating));
+> until a relation-separable gate exists, rely on the memory only for single-token answers.
 
 ---
 
@@ -334,6 +335,14 @@ baseline tables above and `onlineslotdam f4d` the generated-text comparison
 (whole stored strings as documents, no damage-matched gates); it gives lower BM25 and exact-name
 numbers (e.g. 62.3% for BM25 top-3 on Qwen) and is kept for reference.
 
+### Follow-up addendum (F8–F10): multi-token answers and relation gating
+
+Three pre-registered follow-up studies on Qwen2.5-1.5B-Instruct (1k-fact worlds, generated-text exact match, seeds 0–4 on mac2) tested multi-token decoding fixes and relation-scoped gating:
+
+- **F8 — Multi-token answers fixed (`chain_bias`), leaks amplified:** Locking the step-0 slot's stored token chain and adding a logit bias (`b = 32`) on the next stored token lifts invented dog-name EM from **12.6% to 67.4%** (matching **67.5%** first-token accuracy, gap closure **1.00**, Holm `p < 1e-4`), raising static recall to `73.6%` held / `57.9%` hard and corrections (`T2 new`) to `69.8%` with `T4 KL = 0` before streaming. However, because the subject-only gate opens on `98.4–98.5%` of unstored-relation probes for stored people, fluent chain copying pushes unstored-relation leaks from **46.1% / 30.1%** (floor) up to **57.3% (closed)** and **81.1% (name)**, with **T4 KL after T3 = 0.368**.
+- **F9 — Trained relation key (`cb_rk`) fixes closed-relation leaks but not name leaks:** Gating step-0 chain locks with a cosine threshold on a trained linear relation key (`1536 → 128`, trained on 3 stored + 14 other relation types disjoint from all 9 probe relations) cuts closed-relation leaks from **57.3% to 6.8%** (tying gated embedding retrieval at `7.3%` and BM25 at `8.0%`) while preserving recall (**73.4%** held, **55.4%** hard, **69.4%** `T2 new`, dog EM **85.0% / 42.3%**). However, **name-relation leaks stay at 68.3%** (`sister 73%`, `teacher 71%`, `nickname 61%`, vs `20.0%` embedding / `23.9%` BM25) and **T4 KL after T3** halves to **0.184** (still `~60×` above the `0.003` budget), yielding a pre-registered **FAIL**.
+- **F10 — Exact relation tags hit a representation wall (stopped at tuning world 200):** Requiring an exact nearest-prototype tag match between question and slot rejects `29%` of stored held questions on world 200 and drops hard recall beyond the margin (`55.5% → 52.3%`), leaving no admissible setting (`cb_tag` collapses to `chain_bias`). Across worlds 0–4, **82.3%** of unseen name probes (`sister 97.2%`, `teacher 78.2%`, `nickname 71.4%`) map onto the `pet` prototype and `19%` of dog-name slots are mis-tagged — showing the residual-stream key itself cannot separate unseen name relations.
+
 ## Honest limits
 
 * **Synthetic and small.** 240 invented people × 3 relations per world, one sentence per fact,
@@ -344,7 +353,8 @@ numbers (e.g. 62.3% for BM25 top-3 on Qwen) and is kept for reference.
   name token is top-1 under teacher forcing (`cons.`). Scored on generated text, the memory gets
   the first token of an invented dog's name right 76–85% of the time but the whole name only
   16–18%, because the read adds the answer direction at every decoded position. Reading only at
-  the first position drops whole-name recall to 0%. A fix is under study.
+  the first position drops whole-name recall to 0% (see the
+  [F8–F10 addendum](#follow-up-addendum-f8f10-multi-token-answers-and-relation-gating)).
 * **It behaves like retrieval, not like learning.** The memory adds a stored answer direction to
   the last residual when a stored subject and relation match. It does not compose facts, reason
   over them, or change what the model knows beyond that lookup.

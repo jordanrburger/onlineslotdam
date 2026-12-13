@@ -374,14 +374,22 @@ editing benchmark, and our synthetic world cannot be scored on theirs.
   we cannot separate the two. The Gemma 3 270M numbers use an earlier KeyNet recipe; the packaged
   recipe gives 4–5 points less on that model.
 * **Multi-token answers do not decode.** First-token recall of invented names is 76–85%, but
-  generated-text recall is 16–18%; reading only at the first position does not help. A fix is
-  under study.
+  generated-text recall is 16–18%; reading only at the first position does not help (see the
+  [F8–F10 addendum](#6a-follow-up-addendum-f8f10-multi-token-answers-and-relation-gating)).
 * **Retrieval with dedup wins on corrections.** Embedding retrieval that keeps the latest
   statement per subject and relation leads by 6–7 points on generated text.
 * **Overwrites leave stale answers** for 8–17% of facts (9–10% on generated text in the larger
   worlds).
 * **Capacity.** The default cap is 8,192 slots (`max_slots`); the 5,001-fact worlds needed 8,510
   and ran with the cap raised to 16,384. Natural-language streams are untested.
+
+## 6a. Follow-up Addendum (F8–F10): Multi-Token Answers and Relation Gating
+
+Three pre-registered follow-up experiments evaluated multi-token decoding fixes and relation-scoped gating on Qwen2.5-1.5B-Instruct (F4d 1k-fact worlds, generated-text exact match, tuning world 200 and scoring worlds 0–4 on mac2):
+
+* **F8 (`chain_bias`, multi-token answers fixed; relation leaks worsened):** Locking the step-0 slot's stored token chain and applying a next-token logit bias (`b = 32`) lifts invented dog-name EM from 12.6% to 67.4% (matching 67.5% first-token accuracy, gap closure 1.00, Holm `p < 1e-4`), with T1 held 73.6%, T1 hard 57.9%, T2 new 69.8%, and pre-T3 T4 KL = 0. However, because the subject-only gate opens on 98.4–98.5% of unstored-relation probes for stored people, chain copying amplifies unstored-relation leaks from 46.1% / 30.1% (floor) to 57.3% (closed) and 81.1% (name), with T4 KL after the T3 prose stream at 0.368.
+* **F9 (`cb_rk`, closed-relation leaks fixed; name leaks & prose damage open — FAIL):** Gating step-0 chain locks with a trained linear relation key (`cos(W r_q, W r_slot) >= 0.309`, 1,536 → 128 trained on 3 stored + 14 other relation types disjoint from all 9 probe relations) cuts closed-relation leaks from 57.3% to 6.8% (tying gated embedding at 7.3% and BM25 at 8.0%) while preserving recall (73.4% held, 55.4% hard, 69.4% T2 new; dog EM 85.0% / 42.3%). Name-relation leaks remain at 68.3% (sister 73%, teacher 71%, nickname 61%; vs 20.0% embedding / 23.9% BM25) and T4 KL after T3 is halved to 0.184 (still ~60× above 0.003).
+* **F10 (exact relation tags, stopped at world 200):** Requiring an exact nearest-prototype tag match between question and slot rejects 29% of held stored questions on world 200 and drops T1 hard by 3.2 points (55.5% → 52.3%, exceeding the 2-point margin), leaving no admissible threshold setting (`cb_tag` collapses to `chain_bias`). Exploratory diagnostics across worlds 0–4 show 82.3% of unseen name probes (sister 97.2%, teacher 78.2%, nickname 71.4%) map onto the `pet` prototype and 19% of dog-name slots are mis-tagged, confirming the residual-stream relation key cannot separate unseen name relations.
 
 ## 7. Reproducibility
 
