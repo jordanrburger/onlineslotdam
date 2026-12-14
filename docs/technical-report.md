@@ -352,7 +352,9 @@ editing benchmark, and our synthetic world cannot be scored on theirs.
 * **Neutrality and locality fail when the gate opens.** The gate keys on the subject alone.
   * *Unstored relations:* asked about a stored person's unstored relation, the gate opens on
     97–99% of queries. Gemma 3 270M then answers with one of that person's stored values 93% of
-    the time (Qwen2.5-1.5B 32% for closed relations, 75% for name relations).
+    the time (Qwen2.5-1.5B 32% for closed relations, 75% for name relations). Seven
+    pre-registered gates tried to close this; none held once the question wording changed
+    (Section 6b).
   * *Prose that mentions a stored person:* 12–16% of the next eight-token continuations contain a
     stored answer, against ≤ 0.2% for an invented name.
   * *After the T3 stream:* unrelated prose shows KL 0.11–0.57.
@@ -390,6 +392,26 @@ Three pre-registered follow-up experiments evaluated multi-token decoding fixes 
 * **F8 (`chain_bias`, multi-token answers fixed; relation leaks worsened):** Locking the step-0 slot's stored token chain and applying a next-token logit bias (`b = 32`) lifts invented dog-name EM from 12.6% to 67.4% (matching 67.5% first-token accuracy, gap closure 1.00, Holm `p < 1e-4`), with T1 held 73.6%, T1 hard 57.9%, T2 new 69.8%, and pre-T3 T4 KL = 0. However, because the subject-only gate opens on 98.4–98.5% of unstored-relation probes for stored people, chain copying amplifies unstored-relation leaks from 46.1% / 30.1% (floor) to 57.3% (closed) and 81.1% (name), with T4 KL after the T3 prose stream at 0.368.
 * **F9 (`cb_rk`, closed-relation leaks fixed; name leaks & prose damage open — FAIL):** Gating step-0 chain locks with a trained linear relation key (`cos(W r_q, W r_slot) >= 0.309`, 1,536 → 128 trained on 3 stored + 14 other relation types disjoint from all 9 probe relations) cuts closed-relation leaks from 57.3% to 6.8% (tying gated embedding at 7.3% and BM25 at 8.0%) while preserving recall (73.4% held, 55.4% hard, 69.4% T2 new; dog EM 85.0% / 42.3%). Name-relation leaks remain at 68.3% (sister 73%, teacher 71%, nickname 61%; vs 20.0% embedding / 23.9% BM25) and T4 KL after T3 is halved to 0.184 (still ~60× above 0.003).
 * **F10 (exact relation tags, stopped at world 200):** Requiring an exact nearest-prototype tag match between question and slot rejects 29% of held stored questions on world 200 and drops T1 hard by 3.2 points (55.5% → 52.3%, exceeding the 2-point margin), leaving no admissible threshold setting (`cb_tag` collapses to `chain_bias`). Exploratory diagnostics across worlds 0–4 show 82.3% of unseen name probes (sister 97.2%, teacher 78.2%, nickname 71.4%) map onto the `pet` prototype and 19% of dog-name slots are mis-tagged, confirming the residual-stream relation key cannot separate unseen name relations.
+
+## 6b. Follow-up Addendum (F11–F12f): Read-Time Gates Across Phrasings
+
+Seven more pre-registered studies (same model and 1k-fact worlds, generated-text exact match) tried to stop the unstored-relation leaks that F8–F9 left open without giving up recall. Each had to keep name and closed-relation leaks at or below the no-memory floor, keep T1 held, T1 hard and T2 new within 3 pts of `chain_bias`, and keep T4 KL ≤ 0.003 before the prose stream; from F12d on, the gate also had to hold on question phrasings never seen in tuning, written blind.
+
+* **F11 — storage-side "sleep" unlearning (FAIL at tuning world 200):** An offline phase reshaped each slot's stored relation code. The codes moved (mean dog-slot drift down to cos −0.46), but the dog-vs-name separation never beat AUC 0.748, and every setting leaked names at **70.0–83.0%** against the no-memory floor's **31.3%**.
+* **F12 — surface-form relation gate (FAIL, closed at world 200):** Gating on a relation signal taken from the question's wording still leaked names at **65.0–77.7%** against a floor of **29.3%**.
+* **F12b — relation-dispatched gate (FAIL by 0.03 pts):** A label-free dispatcher sends each winning slot to the nearest of 17 relation prototypes; dog-name slots are then thresholded on the surface-form score and all others on the F9 relation key. On scoring worlds 0–4 this cut the name leak from **80.1% to 11.1%** (floor 29.5%) and the closed leak from **57.0% to 0.5%**, the first gate in the line to meet the leak levels, but T1 hard recall fell **3.03** pts against a 3.0 limit, almost all in dog names.
+* **F12c — same gate, picked with a recall margin (PASS on familiar phrasing only):** With thresholds picked on world 200 under a 1-pt recall margin and a dog-name cap, the gate passed leaks, retention and the pre-stream KL budget on fresh worlds 5–9 (name leak **16.3%** vs floor 30.0%, closed **1.1%**, T1 held −0.23). On a world whose questions used **new phrasing**, leaks stayed near zero but **retention fell 23–28 pts**. KL after the prose stream stayed at 0.039–0.084 against a 0.003 bar.
+* **F12d — prototypes refit over three phrasings (FAIL at checkpoint):** Fitting the dispatcher across three tuning phrasings left routing at **0.920** on one tuning world (bar 0.95); no gate was run.
+* **F12e — all 17 prototypes refit, scored on blind held-out phrasings (FAIL):** On four template sets written blind (8 worlds), routing fell to **0.820–0.940** on five worlds and T1 hard dropped **6.4** pts (dog names **−14.6**). The leak levels passed only because joint tuning pushed the gate nearly open: closed leak **31.1%** against F12c's 1.1%.
+* **F12f — dispatch space mean-centred (FAIL at checkpoint):** Removing the shared direction of the dispatch codes (its norm is 0.43 of the unit codes) made routing worse on the tuning worlds, **0.920 / 0.939** against 0.968 / 0.997 without it: that direction carried dog-name signal. Under a stop rule committed before it ran, this closed the line.
+
+What the line shows:
+
+* **No read-time gate held both leaks and recall once the question wording changed.** Picked on one phrasing, the gate rejects real facts asked in new words; picked across phrasings, it is pushed nearly open and leaks.
+* **Routing fails on a handful of phrasings.** On the tuning worlds, every misrouted dog-name slot under five different dispatchers came from a single statement template per world; on one world, three dispatchers miss the identical 141 slots. Held-out misses were not broken down by template.
+* **The memory still disturbs unrelated text after the prose stream.** T4 KL after T3 was never within the 0.003 budget in any study (gate arms 0.039–0.35); no read-time gate touches it.
+
+**Practical consequence:** leaks on a stored person's unstored relations remain unsolved. Use the memory only for single-token answers to stored relations, and expect any gate's protection to hold only for question wordings like those it was tuned on.
 
 ## 7. Reproducibility
 
